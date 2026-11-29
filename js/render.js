@@ -504,8 +504,13 @@ function riverPlan(FB){RIVC.sig=riverSig();RIVC.ver++;RIVC.map=null;const lines=
       let g=raw(p[0],p[1]);for(const m of [w,hw*.6,hw])g=Math.min(g,raw(p[0]+nx*m,p[1]+nz*m),raw(p[0]-nx*m,p[1]-nz*m));
       let s=brook?g+.006:Math.min(g-(.024+.006*f),sPrev);s=Math.max(s,waterY-.008);if(!brook)sPrev=s;
       L.push({x:p[0],z:p[1],nx,nz,s,w,hw,d:brook?.022:.04+.012*Math.min(f,4),rap:0})}
-    /* the river ends where it meets the sea: one point into the water to join it, no further */
-    if(!brook){let cut=-1;for(let k=0;k<L.length;k++){if(raw(L[k].x,L[k].z)<waterY-.01){cut=k;break}}if(cut>=0)L.length=Math.max(2,cut+1)}
+    /* a river or a brook ends where it meets the sea or a lake: one point into the water to join it, no further. Its path may run either
+       way, and the sea floor near a coast can lie only just below the surface, so a point counts as wet when its tile is water, not only
+       when the ground there is deep: otherwise the ribbon ran on across the sea as a straight stripe */
+    {const wet=L.map(q=>{const t=tileAt(q.x,q.z);return (t>=0&&isWater(t)&&!(river&&river[t]))||raw(q.x,q.z)<waterY-.004});let b0=0,b1=-1,s0=-1;
+      for(let k=0;k<=L.length;k++){if(k<L.length&&!wet[k]){if(s0<0)s0=k}else if(s0>=0){if(k-1-s0>b1-b0){b0=s0;b1=k-1}s0=-1}}
+      if(b1<0){L.length=0}else{const a=Math.max(0,b0-1),z=Math.min(L.length-1,b1+1);L.splice(z+1);L.splice(0,a)}}
+    if(L.length<2)return;
     /* rapids where the river drops fast */
     for(let k=1;k<L.length;k++){const a=L[k-1],b=L[k],dl=Math.hypot(b.x-a.x,b.z-a.z)||1;b.rap=b.s<waterY+.03?0:clamp(((a.s-b.s)/dl-.07)*4,0,.7)}if(L.length>1)L[0].rap=L[1].rap;
     lines.push({pts:L,brook})};
