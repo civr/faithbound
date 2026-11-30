@@ -126,13 +126,26 @@ function drawHunters(){const now=performance.now()/1000;for(const h of HUNT_SHOW
   else if(h.g==='bow'){addR('pStick',X,gy+.05,Z,.0012,.04,.0012,d,0,.12,0x4a2e18);addR('pPack',h.x-fx*.006,gy+.034,h.z-fz*.006,.0035,.011,.0035,d,.3,0,0x3e2814)}
   else addR('pStick',X-fx*.004,gy+.055,Z-fz*.004,.0014,.034,.0014,d,.55,0,0x2a2622)}}
 {const _dh=drawArmyFolk;drawArmyFolk=function(R2){_dh.apply(this,arguments);try{drawHunters()}catch(e){console.warn('hunters',e)}}}
+/* game out in the country round a town on screen: hunting parties need something to go after. Herds only live near the camera,
+   and they rarely strayed close enough to a town, so a hunt was almost never seen; now and then a herd turns up within a hunt's reach */
+const HUNT_R=3.4,TAME_K=['sheep','cattle','cow','pig','donkey','llama'];let gameT=0;
+function huntable(hd){return !hd.hunted&&hd.m.length&&!(FAUNA[hd.kind]&&FAUNA[hd.kind].pred)&&!TAME_K.includes(hd.kind)}
+function gameNearTown(){let best=null,bd=camDist*1.1+2;for(const n of nations){if(!n.alive||n.era>5)continue;for(const c of n.cities){const d=Math.hypot(wx(c.x)-camT.x,wz(c.y)-camT.z);if(d<bd){bd=d;best=c}}}
+  if(!best)return;const X=wx(best.x),Z=wz(best.y);if(wildHerds.some(h=>huntable(h)&&Math.hypot(h.x-X,h.z-Z)<HUNT_R))return;
+  for(let t=0;t<24;t++){const a=rng()*6.283,d=1+rng()*1.6,x=X+Math.cos(a)*d,z=Z+Math.sin(a)*d,i=tileAt(x,z);if(i<0||isWater(i)||occupied.has(i)||fieldTiles.has(i))continue;
+    if(typeof seenTile==='function'&&!seenTile(i))continue;if(GAME&&rng()>.35+.65*GAME[i])continue;
+    const kind=faunaPick(i,z);if(!kind||TAME_K.includes(kind)||(FAUNA[kind]&&(FAUNA[kind].pred||!FAUNA_REAL[kind])))continue;
+    const F=FAUNA[kind],cnt=F?F.herd[0]+((rng()*(F.herd[1]-F.herd[0]+1))|0):5+((rng()*4)|0),spread=F?Math.min(.6,.18+F.body[0]*2.6):.4,m=[];
+    for(let k=0;k<Math.max(3,cnt);k++)m.push({dx:(rng()-.5)*spread,dz:(rng()-.5)*spread,a:rng()*6.28,ph:rng()*6.28,young:F&&k>1&&rng()<.25});
+    wildHerds.push({x,z,kind,m,t:0,vx:(rng()-.5)*.02,vz:(rng()-.5)*.02});return}}
 function updateHunts(dt,now){HUNT_SHOW.length=0;if(!dt)return;huntT-=dt;
-  if(huntT<=0&&HUNTS.length<3){huntT=2;for(const hd of wildHerds){if(hd.hunted||!hd.m.length||(FAUNA[hd.kind]&&FAUNA[hd.kind].pred)||['sheep','cattle','cow','pig','donkey','llama'].includes(hd.kind))continue;
-      let best=null,bd=2.2;for(const n of nations){if(!n.alive||n.era>5)continue;for(const c of n.cities){const d=Math.hypot(wx(c.x)-hd.x,wz(c.y)-hd.z);if(d<bd){bd=d;best={n,c}}}}
-      if(!best||rng()>.5)continue;hd.hunted=1;const sx=wx(best.c.x)+(hd.x-wx(best.c.x))/bd*.35,sz=wz(best.c.y)+(hd.z-wz(best.c.y))/bd*.35,men=[];
+  if((gameT-=dt)<=0){gameT=6;if(camDist<16&&HUNTS.length<2&&wildHerds.length<14)try{gameNearTown()}catch(e){}}
+  if(huntT<=0&&HUNTS.length<3){huntT=2;for(const hd of wildHerds){if(!huntable(hd))continue;
+      let best=null,bd=HUNT_R;for(const n of nations){if(!n.alive||n.era>5)continue;for(const c of n.cities){const d=Math.hypot(wx(c.x)-hd.x,wz(c.y)-hd.z);if(d<bd){bd=d;best={n,c}}}}
+      if(!best||rng()>.6)continue;hd.hunted=1;const sx=wx(best.c.x)+(hd.x-wx(best.c.x))/bd*.35,sz=wz(best.c.y)+(hd.z-wz(best.c.y))/bd*.35,men=[];
       for(let q=0;q<2+((rng()*2)|0);q++)men.push({dx:(rng()-.5)*.08,dz:(rng()-.5)*.08,ph:rng()*6});HUNTS.push({x:sx,z:sz,hx:sx,hz:sz,hd,men,phase:0,t:0,era:best.n.era,col:parseInt(best.n.color.slice(1),16)});break}}
   for(let q=HUNTS.length-1;q>=0;q--){const H_=HUNTS[q],hd=H_.hd;H_.t+=dt;
-    if(!wildHerds.includes(hd)||H_.t>60){HUNTS.splice(q,1);continue}
+    if(!wildHerds.includes(hd)||H_.t>100){HUNTS.splice(q,1);continue}
     const tx=H_.phase===0?hd.x:H_.hx,tz=H_.phase===0?hd.z:H_.hz,dx=tx-H_.x,dz=tz-H_.z,d=Math.hypot(dx,dz),sp=(H_.phase===0?.12:.08)*dt;
     if(d>sp){H_.x+=dx/d*sp;H_.z+=dz/d*sp}
     if(H_.phase===0&&d<.25){/* the herd bolts; one is taken */H_.phase=1;if(hd.m.length>1){hd.m.splice((rng()*hd.m.length)|0,1);H_.carry=hd.kind}const a=Math.atan2(hd.z-H_.z,hd.x-H_.x);hd.vx=Math.cos(a)*.09;hd.vz=Math.sin(a)*.09;hd.flee=4;

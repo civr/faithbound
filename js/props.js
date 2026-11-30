@@ -692,7 +692,7 @@ function landmark(n,x,y,z,e){const nc=parseInt(n.color.slice(1),16);if(cultureLa
     P('box',x,y-.01,z,0,0,.075,0,.034,.045,.01,0x2a2018);
     for(const sd of [-1,1]){P('cyl',x,y-.01,z,0,sd*.03,.082,0,.007,.1,.007,0x5a4632);for(let q=0;q<3;q++)P('cyl',x,y+.02+q*.025,z,0,sd*.03,.082,0,.009,.012,.009,[nc,0xa83a2a,0xe8e0d0][q])}
     for(let k=0;k<11;k++){const a=k/11*Math.PI*2+.15;if(k===0)continue;const hh=hash(hs*31+k),rr=.27+hh*.02,sx=x+Math.cos(a)*rr,sz=z+Math.sin(a)*rr,sy=groundY(sx,sz);
-      if(riverNear(sx,sz,.03)||Math.abs(((a-Math.PI/2)%6.283+9.42)%6.283-3.14)<.5)continue;/* the way to the chief's door and the fire before it stays open */{const H_=.07+hash(hs*17+k)*.06,C_=[0x5e5a52,0x6a665c,0x58544c][k%3],o_=(hash(hs*5+k)-.5)*.008;add('cyl',sx,sy-.02,sz,.032+hh*.012,H_*.55,.022+hh*.008,-a+hh*.6,C_);add('cyl',sx+o_*.5,sy-.025+H_*.55,sz-o_*.5,.029+hh*.011,H_*.32,.02+hh*.007,-a+hh*.6+.4,C_);add('cyl',sx-o_*.3,sy-.03+H_*.85,sz,.023+hh*.009,H_*.16,.016,-a+1.1,C_)}}
+      if(riverNear(sx,sz,.03)||Math.abs(((a-Math.PI/2)%6.283+9.42)%6.283-3.14)<.5)continue;/* the way to the chief's door and the fire before it stays open */{const H_=.07+hash(hs*17+k)*.06,C_=[0x67635c,0x716d66,0x5e5a54][k%3],lean=(hash(hs*5+k)-.5)*.22;/* a rough slab, leaning a little, its top knocked uneven */add('box',sx,sy-.02,sz,.03+hh*.012,H_,.018+hh*.008,-a+hh*.6,C_,lean);add('box',sx,sy-.02+H_*.92,sz,.022+hh*.01,.02,.016+hh*.006,-a+hh*.6+.5,C_,lean)}}
     for(const a of [.15,.15+Math.PI*.8,.15-Math.PI*.8]){const sx=x+Math.cos(a)*.28,sz=z+Math.sin(a)*.28;if(riverNear(sx,sz,.05))continue;const sy=groundY(sx,sz),tx=-Math.sin(a),tz=Math.cos(a);
       for(const sd of [-1,1])add('cyl',sx+tx*.032*sd,sy-.02,sz+tz*.032*sd,.03,.12,.024,-a,0x5e5a52);add('box',sx,sy+.1,sz,.028,.024,.1,-a,0x66625a);break}
     return}
@@ -991,9 +991,9 @@ kit('moat',unitCyl(28),inlandWaterMat('moat'),400,false);BUILD_KITS.push('moat')
   const m=stdMat({map:TX.dirt,alphaMap:t,transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   kit('worn',(()=>{const g=new THREE.CircleGeometry(.5,20);g.rotateX(-Math.PI/2);return g})(),m,4000,false);KITS.worn.mesh.renderOrder=1;BUILD_KITS.push('worn')}
 function worn(x,z,sx,sz,rot){let y=-1e9;for(const [u,v] of [[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]]){const c=Math.cos(rot||0),s=Math.sin(rot||0),X=x+u*sx*c+v*sz*s,Z=z-u*sx*s+v*sz*c;y=Math.max(y,groundY(X,Z))}
-  add('worn',x,y+.003,z,sx,1,sz,rot||0,0xa89878)}
-function wornPath(x0,z0,x1,z1,w){const dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz);if(L<.02)return;const n=Math.max(1,Math.ceil(L/.12));
-  for(let k=0;k<n;k++){const t=(k+.5)/n;worn(x0+dx*t,z0+dz*t,L/n*1.5,w,Math.atan2(-dz,dx))}}
+  add('worn',x,y+.003,z,sx,1,sz,rot||0,0x948a76)}
+function wornPath(x0,z0,x1,z1,w){const dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz);if(L<.02)return;const n=Math.max(1,Math.ceil(L/(w*1.4)));/* a track of small overlapping patches, soft along its whole length */
+  for(let k=0;k<n;k++){const t=(k+.5)/n,j=(hash(x0*31+k*7.7)-.5)*w*.5;worn(x0+dx*t-dz/L*j,z0+dz*t+dx/L*j,w*2.2,w*1.6,Math.atan2(-dz,dx))}}
 kit('tlog',(()=>{const g=unitCyl(7);g.translate(0,-.5,0);g.rotateZ(Math.PI/2);return g})(),MAT.plain,6000);BUILD_KITS.push('tlog');kit('parasol',unitCone(6),MAT.plain,3000);kit('bloom',new THREE.SphereGeometry(.5,5,3),MAT.plain,20000,false);BUILD_KITS.push('parasol','bloom');
 const HOME_WALL=[0xf0e0c8,0xe8c4bc,0xd8dde2,0xf2ead6,0xe2c9a4,0xc8d8c8,0xf4d6a0],BLOOMS=[0xe8506a,0xf2c040,0xf4f0f0,0xb070d0,0xe87a3a];
 function streetLife(n,c,plan,e,cx,cy,cz,cap,i0,reach){if(e<4)return;let trees=0,lamps=0;const TMAX=cap?520:260;
@@ -1037,7 +1037,7 @@ function stoneCamp(n,c,cx,cy,cz,cap,i0){const h=k=>hash(i0*13.7+k*7.31),nc=parse
   KO.push([fx,fz,.12]);
   /* the work of the camp, set round the edge of the trampled ground */
   const spots=[];const nS=cap?9:6;for(let k=0;k<nS;k++){const a=k/nS*6.283+h(4)*1.2,d=r*(.62+h(5+k)*.25);spots.push([cx+Math.cos(a)*d,cz+Math.sin(a)*d,a])}
-  const used=spots.filter(([x,z])=>Math.hypot(x-fx,z-fz)>.14&&dry(x,z,.05));for(const [x,z] of used)wornPath(fx,fz,x,z,.035);
+  const used=spots.filter(([x,z])=>Math.hypot(x-fx,z-fz)>.14&&dry(x,z,.05));used.forEach(([x,z],k)=>{if(k%2===0)wornPath(fx,fz,x,z,.03)});
   const jobs=['rack','wood','pots','knap','rack','pole','pots','wood','rack'];
   used.forEach(([x,z,a],k)=>{const j=jobs[k%jobs.length],y=gy(x,z),rot=-a;if(j==='pole'&&!(cap||h(40)<.5))return;
     if(j==='rack'){/* two posts and a crossbar, hides stretched to dry */
@@ -1510,8 +1510,8 @@ function buildOne(n,c,ci,e,gold,lvl,key){const L0={em:emitters.length,hd:herds.l
     Object.assign(Rc,{key,era:e,t:performance.now(),em:emitters.slice(L0.em),hd:herds.slice(L0.hd),cs:cityStreets.slice(L0.cs),ap:airports.slice(L0.ap),sp:spaceports.slice(L0.sp),wm:windmills.slice(L0.wm),tf:townFlags.slice(L0.tf)});cacheKeep(c,Rc)}}
 function buildCity(n,c,ci,e,gold,lvl){{const i0=c.y*W+c.x,cap=ci===0,ox=wx(c.x),oz=wz(c.y);let cx=ox,cz=oz;occupied.add(i0);
       /* the market square stands on dry ground beside a river, never in it: the river runs past it between stone quays */
-      if(e>=1&&!isLagoon(n,c,e)){const pr0=(cap?.3:.15)+.05;if(riverNear(cx,cz,pr0)){let best=null;
-        for(const r of [.1,.17,.25,.34,.44])for(let q=0;q<12&&!best;q++){const a=q/12*6.283+hash(i0)*.5,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,t=tileAt(x,z);
+      if(e===0||!isLagoon(n,c,e)){/* the square, or a Stone Age camp with its hearth, stands on dry ground beside the river, not across it */const pr0=e===0?(cap?.36:.26):(cap?.3:.15)+.05;if(riverNear(cx,cz,pr0)){let best=null;
+        for(const r of e===0?[.1,.17,.25,.34,.44,.55,.66]:[.1,.17,.25,.34,.44])for(let q=0;q<12&&!best;q++){const a=q/12*6.283+hash(i0)*.5,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r,t=tileAt(x,z);
           if(t<0||isWater(t)||owner[t]!==n.id||groundY(x,z)<waterY+.03||riverNear(x,z,pr0))continue;best=[x,z]}if(best){cx=best[0];cz=best[1]}}}
       const cy=surfY(cx,cz);
       /* the square grows with the town: a young or small town has a little village green with a well and a stall or two, a big one a wide market square */
@@ -1605,7 +1605,7 @@ function buildCity(n,c,ci,e,gold,lvl){{const i0=c.y*W+c.x,cap=ci===0,ox=wx(c.x),
         if(!lagoon||groundY(sl.fx,sl.fz)>waterY+.02){c._poi.pts.push([sl.fx,sl.fz]);c._doors.push([sl.fx,sl.fz,sl.x,sl.z])}
         if(!far&&e>=1&&e<=5&&hk<.24)smokeAt(sl.x,y+.13*(1+sl.core*.6),sl.z,false,.25)}
       /* a Stone Age band lives round its fire: huts the plan had no room for go up in a loose ring round the camp, doors to the hearth */
-      const campN=Math.min(count,cap?18:10);if(e===0&&placed<campN){for(let ring=0;ring<8&&placed<campN;ring++){const rr=(cap?.4:.3)+ring*.075,m=Math.round(rr*6.283/.15);
+      c._cnt=[count|0,placed|0];const campN=Math.min(count,cap?18:10);if(e===0&&placed<campN){for(let ring=0;ring<8&&placed<campN;ring++){const rr=(cap?.4:.3)+ring*.075,m=Math.round(rr*6.283/.15);
         for(let q=0;q<m&&placed<campN;q++){if(hash(i0*5.3+q*17+ring*29)<.3)continue;const a=(q+(hash(i0*2.9+q*13+ring)-.5)*.8)/m*6.283+hash(i0*3.9+ring)*1.3+ring*.4,dr=(hash(i0+q*7+ring)-.5)*.18,x=cx+Math.cos(a)*(rr+dr),z=cz+Math.sin(a)*(rr+dr),ti=tileAt(x,z);
           if(ti<0||isWater(ti)||owner[ti]!==n.id||riverNear(x,z,.08))continue;if(KO.some(o=>Math.hypot(x-o[0],z-o[1])<o[2]+.07)||HP.some(o=>Math.hypot(x-o[0],z-o[1])<o[2]+.08))continue;
           let mn=1e9,mx=-1e9;for(const [u,v] of [[0,0],[.06,0],[-.06,0],[0,.06],[0,-.06]]){const yy=groundY(x+u,z+v);mn=Math.min(mn,yy);mx=Math.max(mx,yy)}if(mx-mn>.05||mn<waterY+.01)continue;
@@ -2270,14 +2270,15 @@ const pts=new THREE.Points(pGeo,pMat);pts.frustumCulled=false;pts.renderOrder=5;
 const GLOWK={fire:1,ember:1,glow:1,flash:1};
 const gGeo=new THREE.BufferGeometry();for(const [a,n] of [['position',3],['aSize',1],['aAlpha',1],['aColor',3]])gGeo.setAttribute(a,new THREE.BufferAttribute(new Float32Array(MAXP*n),n));
 const gMat=new THREE.ShaderMaterial({uniforms:pU,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-  vertexShader:pMat.vertexShader,fragmentShader:TOSCENE+`uniform sampler2D map;varying float vA;varying vec3 vC;void main(){vec4 t=texture2D(map,gl_PointCoord);gl_FragColor=vec4(toScene(vC)*t.a*vA,1.);}`});
+  vertexShader:pMat.vertexShader,fragmentShader:TOSCENE+`uniform sampler2D map;varying float vA;varying vec3 vC;void main(){vec4 t=texture2D(map,gl_PointCoord);float a=t.a*t.a;gl_FragColor=vec4(toScene(vC)*a*vA,1.);}`});/* squared: a glow that fades from its middle, with no flat disc */
 const gPts=new THREE.Points(gGeo,gMat);gPts.frustumCulled=false;gPts.renderOrder=6;scene.add(gPts);
 const fireLight=new THREE.PointLight(0xff8a3a,0,3.5,2);scene.add(fireLight);
-kit('flameFx',(()=>{const g=new THREE.ConeGeometry(.5,1,7,1,true);g.translate(0,.5,0);return g})(),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,side:THREE.DoubleSide}),900,false);
+kit('flameFx',(()=>{const g=new THREE.ConeGeometry(.5,1,9,4,true);g.translate(0,.5,0);const P_=g.attributes.position,C_=new Float32Array(P_.count*3);/* bright at the root, fading to nothing at the tip: a lick of fire, not a cone */
+  for(let i=0;i<P_.count;i++){const y=P_.getY(i),f=Math.pow(1-y,1.6)*(.55+.45*Math.min(1,y*6));C_[i*3]=C_[i*3+1]=C_[i*3+2]=f}g.setAttribute('color',new THREE.BufferAttribute(C_,3));return g})(),new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,side:THREE.DoubleSide}),900,false);
 KITS.flameFx.mesh.renderOrder=6;
 let parts=[];
 const PK={smoke:{life:3.2,size:.16,grow:.35,vy:.16,col:[.62,.62,.6],a:.5},dark:{life:4,size:.2,grow:.45,vy:.2,col:[.28,.27,.26],a:.6},
-  fire:{life:.8,size:.13,grow:-.06,vy:.32,col:[1,.6,.2],a:.85},ember:{life:2.2,size:.022,grow:-.01,vy:.45,col:[1,.62,.22],a:1},glow:{life:1.1,size:.55,grow:.1,vy:.02,col:[1,.42,.12],a:.32},flash:{life:.12,size:.06,grow:.05,vy:0,col:[1,.85,.5],a:1},foam:{life:1.4,size:.034,grow:.04,vy:0,col:[.9,.94,.96],a:.34},
+  fire:{life:.7,size:.065,grow:-.04,vy:.36,col:[1,.6,.2],a:.7},ember:{life:2.2,size:.022,grow:-.01,vy:.45,col:[1,.62,.22],a:1},glow:{life:1.1,size:.3,grow:.08,vy:.02,col:[1,.42,.12],a:.26},flash:{life:.12,size:.06,grow:.05,vy:0,col:[1,.85,.5],a:1},foam:{life:1.4,size:.034,grow:.04,vy:0,col:[.9,.94,.96],a:.34},
   rain:{life:.55,size:.035,grow:0,vy:-6.5,col:[.72,.78,.88],a:.55},snow:{life:4,size:.05,grow:0,vy:-.85,col:[1,1,1],a:.9},
   miasma:{life:4,size:.45,grow:.6,vy:.03,col:[.56,.64,.4],a:.22},
   spray:{life:.6,size:.02,grow:.01,vy:.18,col:[.85,.92,1],a:.8},
