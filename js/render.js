@@ -12,13 +12,13 @@ const TOSCENE=`uniform float uPL,uPE;vec3 toScene(vec3 c){if(uPL<.5)return c;c=c
 const POST={rt:null,size:new THREE.Vector2(),scene:new THREE.Scene(),cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),ok:true};
 const postU={tCol:{value:null},tDep:{value:null},uRes:{value:new THREE.Vector2(1,1)},uNear:{value:.02},uFar:{value:900},uExp:{value:1},uTime:{value:0},
   uSat:{value:1},uCon:{value:1},uLift:{value:new THREE.Vector3()},uGain:{value:new THREE.Vector3(1,1,1)},uVig:{value:0},uTilt:{value:0},uTiltB:{value:new THREE.Vector2(.08,.42)},uTiltN:{value:16},uLine:{value:0},
-  uPoster:{value:0},uPaper:{value:0},uBloom:{value:0},uGrain:{value:0},uBars:{value:0},uPx:{value:1},uNoAA:{value:0},uPix:{value:0},uSplit:{value:0},
+  uPoster:{value:0},uPaper:{value:0},uBloom:{value:0},uBlTh:{value:0},uGrain:{value:0},uBars:{value:0},uPx:{value:1},uNoAA:{value:0},uPix:{value:0},uSplit:{value:0},
   tHalf:{value:null},tBl:{value:null},uHalf:{value:0},uAO:{value:0},uP00:{value:1},uP11:{value:1},uCamW:{value:new THREE.Matrix4()},uWaterY:{value:0},uMist:{value:0},uMistCol:{value:new THREE.Color()}};
 const postMat=new THREE.ShaderMaterial({uniforms:postU,depthTest:false,depthWrite:false,
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`precision highp float;varying vec2 vUv;uniform vec2 uTiltB;uniform sampler2D tHalf,tBl;uniform float uHalf;
   #define LODF ${renderer.capabilities.isWebGL2?'texture2DLodEXT':'texture2D'}
-  uniform float uTiltN;uniform sampler2D tCol,tDep;uniform vec2 uRes;uniform float uPix,uSplit,uNoAA,uNear,uFar,uExp,uTime,uSat,uCon,uVig,uTilt,uLine,uPoster,uPaper,uBloom,uGrain,uBars,uPx,uAO,uP00,uP11,uWaterY,uMist;uniform vec3 uLift,uGain,uMistCol;uniform mat4 uCamW;
+  uniform float uTiltN,uBlTh;uniform sampler2D tCol,tDep;uniform vec2 uRes;uniform float uPix,uSplit,uNoAA,uNear,uFar,uExp,uTime,uSat,uCon,uVig,uTilt,uLine,uPoster,uPaper,uBloom,uGrain,uBars,uPx,uAO,uP00,uP11,uWaterY,uMist;uniform vec3 uLift,uGain,uMistCol;uniform mat4 uCamW;
   float lin(float d){float z=d*2.-1.;return 2.*uNear*uFar/(uFar+uNear-z*(uFar-uNear));}
   float dep(vec2 uv){return lin(texture2D(tDep,uv).x);}
   vec3 aces(vec3 c){c*=uExp*.6;return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}
@@ -54,7 +54,7 @@ const postMat=new THREE.ShaderMaterial({uniforms:postU,depthTest:false,depthWrit
     /* low mist that pools over water and in the valleys, thicker far away */
     if(uMist>0.&&!sky0){vec3 wp=wpos(uv,d0);float above=max(0.,wp.y-uWaterY);float m=exp(-above*5.)*(1.-exp(-d0*.035))*uMist;c=mix(c,uMistCol*1.04,clamp(m,0.,.38));}
     /* bloom from the bright parts' mip chain: a tight glow plus a wide soft one, three samples */
-    if(uBloom>0.&&uHalf>.5){vec3 bl=LODF(tBl,uv,1.).rgb*.45+LODF(tBl,uv,3.).rgb*.35+LODF(tBl,uv,5.).rgb*.2;c+=bl*uBloom*1.9;}
+    if(uBloom>0.&&uHalf>.5){vec3 T=vec3(uBlTh),bl=max(LODF(tBl,uv,1.).rgb-T,0.)*.45+max(LODF(tBl,uv,3.).rgb-T,0.)*.35+max(LODF(tBl,uv,5.).rgb-T,0.)*.2;c+=bl*uBloom*(uBlTh>0.?2.6:1.9);}
     else if(uBloom>0.){vec3 bl=vec3(0);for(int i=0;i<12;i++){float a=float(i)*2.39996,r=sqrt(float(i)+.5)/3.5;vec3 s=fetch(uv+vec2(cos(a),sin(a))*r*22.*uPx*px);bl+=max(s-vec3(.9),0.);}c+=bl/12.*uBloom*1.6;}
     vec3 col=srgb(aces(c));
     float lum=dot(col,vec3(.299,.587,.114));
@@ -119,7 +119,7 @@ function renderFrame0(){/* the near clipping plane follows the zoom: zoomed out,
   postU.tCol.value=POST.rt.texture;postU.tDep.value=POST.rt.depthTexture;postU.uRes.value.set(w,h);postU.uNear.value=cam.near;postU.uFar.value=cam.far;
   postU.uExp.value=renderer.toneMappingExposure*(POST.flt?1:.8);postU.uTime.value=performance.now()/1000;postU.uPx.value=renderer.getPixelRatio();
   /* in pixel art the picture has a quarter of the pixels, so ambient occlusion costs little there and grounds houses and trees */
-  postU.uAO.value=settings.quality==='low'?0:(P.ao||(pixN?(P.pixAO||0)*(1-smooth(4.5,11,camDist)):0));/* fades out as you zoom out, where it would only muddy whole towns */postU.uSplit.value=P.split||0;postU.uP00.value=cam.projectionMatrix.elements[0];postU.uP11.value=cam.projectionMatrix.elements[5];postU.uCamW.value.copy(cam.matrixWorld);
+  postU.uAO.value=settings.quality==='low'?0:(P.ao?P.ao*(1-smooth(7,16,camDist)):(pixN?(P.pixAO||0)*(1-smooth(4.5,11,camDist)):0));/* zoomed far out the creases it darkens are smaller than a pixel: it is skipped there *//* fades out as you zoom out, where it would only muddy whole towns */postU.uSplit.value=P.split||0;postU.uP00.value=cam.projectionMatrix.elements[0];postU.uP11.value=cam.projectionMatrix.elements[5];postU.uCamW.value.copy(cam.matrixWorld);
   postU.uWaterY.value=waterY;postU.uMist.value=(P.mist??.5)*(1-.7*smooth(.02,.3,Math.sin(dayT*6.283)-.1)+.2*(typeof weatherDim!=='undefined'?weatherDim:0));postU.uMistCol.value.copy(scene.fog.color);
   postU.uSat.value=P.sat*(pixN&&P.pixSat?P.pixSat:1);postU.uCon.value=P.con*(pixN&&P.pixCon?P.pixCon:1);postU.uLift.value.fromArray(P.lift||[0,0,0]);postU.uGain.value.fromArray(P.gain||[1,1,1]);postU.uVig.value=P.vig||0;
   postU.uTilt.value=(P.tilt||0)*(P.tiltAll?1-.35*smooth(40,160,camDist):P.tiltFar?smooth(9,34,camDist):1-smooth(20,60,camDist));postU.uTiltB.value.fromArray(P.tiltB||[.08,.42]);postU.uTiltN.value=P.tiltN||16;postU.uNoAA.value=pixN?1:0;postU.uPix.value=pixN?(P.pixL||18):0;postU.uLine.value=P.line||(pixN?(P.pixLine==null?.5:P.pixLine):0);postU.uPoster.value=P.poster||0;postU.uPaper.value=P.paper||0;postU.uBloom.value=POST.flt?(P.bloom||0):0;postU.uGrain.value=P.grain||0;postU.uBars.value=P.bars||0;
@@ -128,9 +128,10 @@ function renderFrame0(){/* the near clipping plane follows the zoom: zoomed out,
   /* the small copies, only for the effects that use them (WebGL 2 makes their mip chains) */
   const wantT=postU.uTilt.value>0,wantB=postU.uBloom.value>0;postU.uHalf.value=0;
   if((wantT||wantB)&&renderer.capabilities.isWebGL2&&POST.half!==false){try{const hw=Math.max(1,w>>1),hh=Math.max(1,h>>1);downU.tSrc.value=POST.rt.texture;downU.uPx2.value.set(1/w,1/h);
-      if(wantT){POST.half=postHalfRT(POST.half,hw,hh,POST.flt);downU.uBright.value=0;renderer.setRenderTarget(POST.half);renderer.render(POST.dScene,POST.cam);postU.tHalf.value=POST.half.texture}
-      if(wantB){POST.bl=postHalfRT(POST.bl,hw,hh,POST.flt);downU.uBright.value=1;renderer.setRenderTarget(POST.bl);renderer.render(POST.dScene,POST.cam);postU.tBl.value=POST.bl.texture}
-      postU.uHalf.value=1;if(!wantT)postU.tHalf.value=POST.bl.texture;if(!wantB)postU.tBl.value=POST.half.texture}catch(e){POST.half=false;postU.uHalf.value=0}}
+      /* one small copy with one mip chain serves both: the focus blur reads it as it is, the glow takes only what is brighter than a threshold
+         from its blurred levels (a second copy and a second mip chain every frame cost Macs dearly) */
+      POST.half=postHalfRT(POST.half,hw,hh,POST.flt);downU.uBright.value=0;renderer.setRenderTarget(POST.half);renderer.render(POST.dScene,POST.cam);
+      postU.tHalf.value=postU.tBl.value=POST.half.texture;postU.uBlTh.value=.78;postU.uHalf.value=1}catch(e){POST.half=false;postU.uHalf.value=0}}
   renderer.setRenderTarget(null);
   try{renderer.render(POST.scene,POST.cam)}catch(e){POST.ok=false;throw e}}
 renderer.toneMappingExposure=1;

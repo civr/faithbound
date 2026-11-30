@@ -125,17 +125,24 @@ function perfTest(){if(PT)return;closeModal();
   const say=t=>{const m=document.getElementById('ptMsg');if(m)m.textContent=t};
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   /* frames counted by their own clock: the average time between them, so a slow frame anywhere in the picture shows */
-  const measure=ms=>new Promise(res=>{let n=0,t0=0;const f=t=>{if(!t0)t0=t;else n++;if((t-t0<ms||n<6)&&t-t0<ms*4&&!stop)requestAnimationFrame(f);else res(n?(t-t0)/n:0)};requestAnimationFrame(f)});
+  /* the median time between frames: one long frame (a town rebuilding, the browser busy elsewhere) does not skew it, and while the game is
+     not on screen (another tab or window in front) the browser stops drawing it, so the test waits and measures again once it is back */
+  const visible=()=>new Promise(r=>{if(!document.hidden)return r();const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)});
+  const measure=async ms=>{for(;;){await visible();const D=[];let last=0,t0=0,hid=false;
+      await new Promise(res=>{const f=t=>{if(document.hidden){hid=true;return res()}if(!t0)t0=t;if(last)D.push(t-last);last=t;if((t-t0<ms||D.length<8)&&t-t0<ms*5&&!stop)requestAnimationFrame(f);else res()};requestAnimationFrame(f)});
+      if(stop)return 0;if(hid||D.length<2){say('Waiting for the game to be on screen…');await wait(600);continue}D.sort((a,b)=>a-b);return D[D.length>>1]}};
   PT={};(async()=>{const out=[];let base=0;
     try{say('Getting ready… keep the view still');await wait(1500);
-      say('Everything on');const b1=await measure(3000);
-      for(let i=0;i<STEPS.length&&!stop;i++){const [k,label,hint,apply,settle]=STEPS[i];say(`${i+1} of ${STEPS.length}: without ${label.toLowerCase()}`);
-        const undo=apply();try{await wait(settle||700);out.push({k,label,hint,ms:await measure(2500)})}finally{undo()}await wait(500)}
-      say('Everything on again');const b2=stop?b1:await measure(3000);base=(b1+b2)/2}
+      /* everything on is measured again right before each step, so a game that slowly gets busier (or a computer that warms up) does not
+         make the later steps look better or worse than they are */
+      const bases=[];for(let i=0;i<STEPS.length&&!stop;i++){const [k,label,hint,apply,settle]=STEPS[i];
+        say(`${i+1} of ${STEPS.length}: everything on`);const b=await measure(1500);if(stop)break;bases.push(b);
+        say(`${i+1} of ${STEPS.length}: without ${label.toLowerCase()}`);const undo=apply();try{await wait(settle||700);out.push({k,label,hint,base:b,ms:await measure(1800)})}finally{undo()}await wait(400)}
+      bases.sort((a,b)=>a-b);base=bases.length?bases[bases.length>>1]:0}
     finally{PT=null;bar.remove()}
     if(stop||!base)return;perfResults(base,out)})()}
 function perfResults(base,out){const fps=ms=>ms>0?1000/ms:0,B=fps(base),F=v=>v<10?v.toFixed(1):Math.round(v),G=g=>g>=(B<10?.05:.5)?'+'+F(g):'±0';
-  for(const r of out){r.fps=fps(r.ms);r.gain=r.fps-B}
+  for(const r of out){r.fps=fps(r.ms)*B/fps(r.base);r.gain=r.fps-B}/* each step against the measurement made just before it, scaled to the overall rate */
   const rows=out.filter(r=>r.k!=='post').sort((a,b)=>b.gain-a.gain),post=out.find(r=>r.k==='post'),top=Math.max(1,...out.map(r=>r.gain));
   const line=r=>`<tr><td>${r.label}<div class="note" style="margin:0">${r.hint}</div></td><td style="text-align:right;white-space:nowrap">${F(r.fps)} fps</td>
     <td style="width:38%"><div style="height:10px;border-radius:5px;background:${r.gain>B*.08?'#c8742e':'#8a7a62'};width:${Math.max(2,Math.round(Math.max(0,r.gain)/top*100))}%"></div></td>
