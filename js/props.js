@@ -685,9 +685,17 @@ function townWall0(n,plan,cx,cz,R,e,far,i0){const stone=e>=3,col=stone?(LK.pixel
     for(const sd of [-1,1]){const X=gx+tx*o*sd,Z=gz+tz*o*sd;solid(()=>{add(stone?'tower':'cyl',X,y-.03,Z,stone?.06:.035,H+.1,stone?.06:.035,0,col);if(stone)add('coneTile',X,y+H+.07,Z,.075,.07,.075,0,TR)},X,Z,0,false,undefined,'tower')}
     if(stone)add('stone',gx,y+H*.7,gz,.1,H*.45,.03,Math.atan2(-tz,tx),col)}}
 function landmark(n,x,y,z,e){const nc=parseInt(n.color.slice(1),16);if(cultureLandmark(n,x,y,z,e,nc))return;
-  if(e===0){add('cyl',x,y-.02,z,.14,.06,.14,0,0x7d6248);add('coneThatch',x,y+.035,z,.2,.13,.2);
-    for(let k=0;k<7;k++){const a=k/7*Math.PI*2;add('box',x+Math.cos(a)*.24,y-.02,z+Math.sin(a)*.24,.025,.07,.02,a,0x8f8a82)}
-    add('flame',x+.12,y,z+.12,.025,.04,.025);smokeAt(x+.12,y+.04,z+.12,false,.6);return}
+  if(e===0){/* the chief's great hut: a big round hall of wattle under a deep thatch, carved posts at its door,
+       inside a ring of rough standing stones with one stone gateway, raised by the whole tribe */
+    const hs=hash(x*3.1+z*7.7);worn(x,z,.42,.36,hs*6);for(let k=0;k<4;k++){const a=hash(hs*9+k)*6.283;worn(x+Math.cos(a)*.17,z+Math.sin(a)*.17,.2,.14,a)}
+    add('cyl',x,y-.02,z,.15,.065,.15,0,0x7d6248);add('coneThatch',x,y+.04,z,.22,.14,.22,0,0xc8a870);add('coneThatch',x,y+.165,z,.05,.04,.05,0,0x7a6440);
+    P('box',x,y-.01,z,0,0,.075,0,.034,.045,.01,0x2a2018);
+    for(const sd of [-1,1]){P('cyl',x,y-.01,z,0,sd*.03,.082,0,.007,.1,.007,0x5a4632);for(let q=0;q<3;q++)P('cyl',x,y+.02+q*.025,z,0,sd*.03,.082,0,.009,.012,.009,[nc,0xa83a2a,0xe8e0d0][q])}
+    for(let k=0;k<11;k++){const a=k/11*Math.PI*2+.15;if(k===0)continue;const hh=hash(hs*31+k),rr=.27+hh*.02,sx=x+Math.cos(a)*rr,sz=z+Math.sin(a)*rr,sy=groundY(sx,sz);
+      if(riverNear(sx,sz,.03)||Math.abs(((a-Math.PI/2)%6.283+9.42)%6.283-3.14)<.5)continue;/* the way to the chief's door and the fire before it stays open */{const H_=.07+hash(hs*17+k)*.06,C_=[0x5e5a52,0x6a665c,0x58544c][k%3],o_=(hash(hs*5+k)-.5)*.008;add('cyl',sx,sy-.02,sz,.032+hh*.012,H_*.55,.022+hh*.008,-a+hh*.6,C_);add('cyl',sx+o_*.5,sy-.025+H_*.55,sz-o_*.5,.029+hh*.011,H_*.32,.02+hh*.007,-a+hh*.6+.4,C_);add('cyl',sx-o_*.3,sy-.03+H_*.85,sz,.023+hh*.009,H_*.16,.016,-a+1.1,C_)}}
+    for(const a of [.15,.15+Math.PI*.8,.15-Math.PI*.8]){const sx=x+Math.cos(a)*.28,sz=z+Math.sin(a)*.28;if(riverNear(sx,sz,.05))continue;const sy=groundY(sx,sz),tx=-Math.sin(a),tz=Math.cos(a);
+      for(const sd of [-1,1])add('cyl',sx+tx*.032*sd,sy-.02,sz+tz*.032*sd,.03,.12,.024,-a,0x5e5a52);add('box',sx,sy+.1,sz,.028,.024,.1,-a,0x66625a);break}
+    return}
   if(e<=2){house(x,y,z,0,.28,.13,.08,'plaster',0xb49a74,'thatch',0xffffff,false);
     /* a stockade hugs the chief's hall and its yard, with a gap for the gate */
     for(let k=0;k<26;k++){if(k===0||k===25)continue;const a=Math.PI/2+k/26*Math.PI*2;add('cyl',x+Math.cos(a)*.22,y-.03,z+Math.sin(a)*.22,.02,.09,.02,0,0x6e5236)}
@@ -914,12 +922,29 @@ function dwelling(n,x,y,z,rot,e,hk,k,core){core=core||0;
   const pick=a=>a[(hk*a.length)|0],o={hk:hash(hk*97+1),annex:e>=1,garden:e>=1&&e<=5,lamp:e>=4&&e<=5&&k%3===0,fenceCol:e>=3?0xe8e2d4:0x8a6a46};
   const A=AR(),WALLS=A.walls,ROOF_RED=A.red,ROOF_SLATE=A.slate;
   if(e===0){const cu=cultOf(n);/* Stone Age homes differ from land to land */
+    const h2=hash(hk*31.7),h3=hash(hk*57.3),dz=(r,y,hh)=>P('box',x,y,z,rot,0,r,0,.024,hh,.008,0x2a2018);
+    worn(x,z,.21+h2*.06,.18+h3*.05,hk*6);{const c_=Math.cos(rot),s_=Math.sin(rot);worn(x+s_*.12,z+c_*.12,.045,.13,rot)}/* the ground round a home is trodden bare, with a path from its door */
+    {const ox=hash(hk*91)<.5?-1:1;if(h3<.28)for(let q=0;q<2;q++)P('adobeCyl',x,y-.002,z,rot,ox*.075,.04+q*.02,0,.011,.016,.011,q?0x8a5a3a:0xa86a44);
+      else if(h3<.5)for(let q=0;q<3;q++)P('tlog',x,y+.006+(q>1?.011:0),z,rot+Math.PI/2,ox*.08+(q===1?.012:q===2?.006:0),.02,0,.045,.011,.011,0x6b5038);
+      else if(h3<.62)P('box',x,y-.004,z,rot,ox*.075,.03,0,.04,.006,.03,HIDE[(h2*4)|0])}/* a pot or two, firewood, or a hide pegged out to dry */
     if(cu==='nordic'){add('timber',x,y-.02,z,.1,.035,.065,rot,0x8a7a62);P('hipThatch',x,y+.012,z,rot,0,0,0,.13,.045,.09,0x6a8a48);return}/* turf-roofed hut */
-    if(cu==='mideast'){P('thatch',x,y-.012,z,rot,0,0,0,.13,.045,.095,0x3a3028);for(const sd of [-1,1])P('cyl',x,y-.01,z,rot,sd*.055,0,0,.003,.05,.003,0x6a5236);return}/* goat-hair tent */
+    if(cu==='mideast'){P('thatch',x,y-.012,z,rot,0,0,0,.13,.045,.095,0x7a6450);P('box',x,y-.012,z,rot,0,.044,0,.12,.016,.004,0x5a4636);for(const sd of [-1,1])P('cyl',x,y-.01,z,rot,sd*.055,0,0,.003,.05,.003,0x6a5236);return}/* goat-hair tent */
     if(cu==='med'){add('adobeCyl',x,y-.02,z,.075,.042,.075,0,0xe8e2d4);add('coneTile',x,y+.02,z,.082,.06,.082,0,0x9a948a);return}/* drystone trullo */
     if(cu==='east'){add('cyl',x,y-.03,z,.1,.03,.1,0,0x6a5a48);add('coneThatch',x,y-.004,z,.15,.085,.15,0,0xc8b888);return}/* pit house */
     if(cu==='meso'){add('adobe',x,y-.02,z,.08,.035,.06,rot,0xc8b490);P('hipThatch',x,y+.012,z,rot,0,0,0,.11,.065,.09,0xb8a870);return}/* palm-thatched hut */
-    add('cyl',x,y-.02,z,.08,.04,.08,0,0x7d6248);add('coneThatch',x,y+.02,z,.11,.07,.11,rot);return}
+    const STRAW=[0xd8c08a,0xc8a870,0xb89860,0xa8905a],WATTLE=[0x7d6248,0x8a6e50,0x6e5640];
+    if(h2<.38){/* a round hut: wattle-and-daub walls under a thatched cone, the thatch bound tight at the top */const s=.9+h3*.3;
+      add('cyl',x,y-.02,z,.08*s,.042,.08*s,0,WATTLE[(hk*3)|0]);add('coneThatch',x,y+.018,z,.115*s,.075*s,.115*s,rot,STRAW[(h3*4)|0]);
+      add('coneThatch',x,y+.07*s,z,.035*s,.028*s,.035*s,rot,0x7a6440);dz(.04*s,y-.01,.03);return}
+    if(h2<.68){/* a tent of hides sewn over a ring of poles, the pole ends sticking out at the top, a painted band round the smoke hole */const s=.9+h3*.25,hc=HIDE[(hk*4)|0];
+      add('parasol',x,y-.01,z,.1*s,.11*s,.1*s,rot,hc);add('parasol',x,y+.065*s,z,.04*s,.035*s,.04*s,rot,OCHRE[(h3*3)|0]);
+      for(let q=0;q<4;q++){const a=q*1.57+rot;add('cyl',x+Math.cos(a)*.004,y+.085*s,z+Math.sin(a)*.004,.0025,.04*s,.0025,0,0x5a4632)}
+      P('parasol',x,y-.01,z,rot,0,.03*s,0,.03*s,.05*s,.012,0x3a2a1e);return}
+    if(h2<.85){/* a long hut of poles and bark under a thatched ridge */const L=.13+h3*.05;
+      add('timber',x,y-.02,z,L,.034,.07,rot,WATTLE[(hk*3)|0]);P('thatch',x,y+.014,z,rot,0,0,0,L+.025,.05,.095,STRAW[(h3*4)|0]);
+      P('box',x,y-.01,z,rot,L*.5+.001,0,0,.006,.026,.022,0x2a2018);return}
+    /* a pit house: dug into the ground, only a low wall and a wide sod-and-thatch cone above it */
+    add('cyl',x,y-.03,z,.11,.03,.11,0,0x5a4a3a);add('coneThatch',x,y-.004,z,.16,.07,.16,rot,0x8a7a58);dz(.075,y-.012,.022);return}
   if(e<=2||(e===3&&core<.22)||(e===4&&core<.12&&hk<.5)){cottage(x,y,z,rot,.1,.075,.04+hk*.012,hk);return}
   if(e<=2){house(x,y,z,rot,.13,.07,.045,'plaster',0xa8916e,'thatch',0xffffff,false,o);return}
   if(e===3){if(hk<.12)house(x,y,z,rot,.1,.08,.055,'plaster',WALLS[(o.hk*3)|0],'thatch',0xffffff,true,o);
@@ -957,7 +982,19 @@ const AWN=[0xc0392b,0xe0b030,0x2e6fb0,0x3f8f4a,0xe8e2d4,0x9b4fa0];
 /* street life for towns near the camera: avenue trees, lamps, road markings, café terraces and gardens */
 kit('smog',new THREE.SphereGeometry(.5,14,7),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.2,depthWrite:false,fog:true}),300,false);KITS.smog.mesh.renderOrder=2;BUILD_KITS.push('smog');
 kit('moat',unitCyl(28),inlandWaterMat('moat'),400,false);BUILD_KITS.push('moat');
-kit('parasol',unitCone(6),MAT.plain,3000);kit('bloom',new THREE.SphereGeometry(.5,5,3),MAT.plain,20000,false);BUILD_KITS.push('parasol','bloom');
+/* worn earth: a patch of bare dirt with a ragged edge that fades into the grass, so trodden ground has no hard outline */
+{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),im=x.createImageData(128,128),ph=[1.3,4.1,2.2,5.7];
+  for(let j=0;j<128;j++)for(let i=0;i<128;i++){const u=(i-63.5)/63.5,v=(j-63.5)/63.5,d=Math.hypot(u,v),a=Math.atan2(v,u),
+    e=.78+.07*Math.sin(3*a+ph[0])+.05*Math.sin(5*a+ph[1])+.04*Math.sin(9*a+ph[2])+.025*Math.sin(17*a+ph[3]),
+    g=Math.sin(i*.21+j*.13)*Math.sin(j*.17-i*.11)*.05,al=Math.max(0,Math.min(1,(e-d+g)/.34));const o=(j*128+i)*4,c=Math.round(255*al*al*(3-2*al)*.7);im.data[o]=im.data[o+1]=im.data[o+2]=c;im.data[o+3]=255}
+  x.putImageData(im,0,0);const t=new THREE.CanvasTexture(cv);
+  const m=stdMat({map:TX.dirt,alphaMap:t,transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+  kit('worn',(()=>{const g=new THREE.CircleGeometry(.5,20);g.rotateX(-Math.PI/2);return g})(),m,4000,false);KITS.worn.mesh.renderOrder=1;BUILD_KITS.push('worn')}
+function worn(x,z,sx,sz,rot){let y=-1e9;for(const [u,v] of [[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]]){const c=Math.cos(rot||0),s=Math.sin(rot||0),X=x+u*sx*c+v*sz*s,Z=z-u*sx*s+v*sz*c;y=Math.max(y,groundY(X,Z))}
+  add('worn',x,y+.003,z,sx,1,sz,rot||0,0xa89878)}
+function wornPath(x0,z0,x1,z1,w){const dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz);if(L<.02)return;const n=Math.max(1,Math.ceil(L/.12));
+  for(let k=0;k<n;k++){const t=(k+.5)/n;worn(x0+dx*t,z0+dz*t,L/n*1.5,w,Math.atan2(-dz,dx))}}
+kit('tlog',(()=>{const g=unitCyl(7);g.translate(0,-.5,0);g.rotateZ(Math.PI/2);return g})(),MAT.plain,6000);BUILD_KITS.push('tlog');kit('parasol',unitCone(6),MAT.plain,3000);kit('bloom',new THREE.SphereGeometry(.5,5,3),MAT.plain,20000,false);BUILD_KITS.push('parasol','bloom');
 const HOME_WALL=[0xf0e0c8,0xe8c4bc,0xd8dde2,0xf2ead6,0xe2c9a4,0xc8d8c8,0xf4d6a0],BLOOMS=[0xe8506a,0xf2c040,0xf4f0f0,0xb070d0,0xe87a3a];
 function streetLife(n,c,plan,e,cx,cy,cz,cap,i0,reach){if(e<4)return;let trees=0,lamps=0;const TMAX=cap?520:260;
   plan.streets.forEach((st,si)=>{const pts=st.pts,lim=reach?reach.get(si):1e9;if(pts.length<4||!lim)return;const w=st.main?(e<5?.05:.066):(e<5?.034:.044);
@@ -978,7 +1015,54 @@ function frontGarden(x,y,z,rot,w,d,hk){/* a hedge or a white fence around a litt
   const sides=[[0,D2,W2*2,th],[W2,0,th,D2*2],[-W2,0,th,D2*2]];for(const [a,b,ww,dd] of sides)add(hedge?'box':'fence',x+a*c+b*s,y-.004,z-a*s+b*c,ww,hh,dd,rot,col);
   if(hash(hk*13)<.6)for(let k=0;k<3;k++){const a=(k-1)*W2*.6,b=D2*.75;add('bloom',x+a*c+b*s,y+.003,z-a*s+b*c,.012,.009,.012,0,BLOOMS[(hash(hk*7+k)*5)|0])}}
 let CC_SZ=1;
-function cityCenter(n,c,cx,cy,cz,e,cap,i0){
+/* ---------- a Stone Age camp: trampled earth round a shared hearth, with the work of the day lying about ----------
+   log seats round the fire, racks of drying hides, a woodpile, a knapping stone strewn with flakes, clay pots, a carved pole,
+   little garden plots on the edge of the camp, and a dugout canoe drawn up on the nearest shore */
+const HIDE=[0xb08a5a,0xc8a878,0x9a7448,0xd8c4a0],OCHRE=[0xa83a2a,0xc8a050,0x2a2420,0xe8e0d0];
+function campLog(x,z,len,rot,d,col){add('tlog',x,groundY(x,z)+d*.45,z,len,d,d,rot,col==null?0x6b5038:col)}
+function stoneCamp(n,c,cx,cy,cz,cap,i0){const h=k=>hash(i0*13.7+k*7.31),nc=parseInt(n.color.slice(1),16),KO=c._campKO=[];
+  const r=(cap?.36:.25)*Math.max(.75,CC_SZ),gy=(x,z)=>groundY(x,z);
+  /* the hearth: in the middle of a small camp, in front of the chief's door in a big one */
+  const dry=(x,z,m)=>{const t=tileAt(x,z);return t>=0&&!isWater(t)&&!riverNear(x,z,m||.03)&&gy(x,z)>waterY+.004};
+  let fx=cx,fz=cz;{const cand=cap?[0,.8,-.8,1.6,-1.6,2.4,-2.4,3.14].map(a=>[cx+Math.sin(a)*.22,cz+Math.cos(a)*.22]):[[cx,cz]].concat([0,1,2,3,4,5].map(q=>[cx+Math.cos(q*1.05)*.12,cz+Math.sin(q*1.05)*.12]));
+    const ok=cand.find(([x,z])=>dry(x,z,.11));if(ok){fx=ok[0];fz=ok[1]}}
+  const fy=gy(fx,fz);
+  /* the camp ground, worn bare by feet: uneven patches that fade into the grass, never a neat circle */
+  worn(fx,fz,.26,.22,h(1)*3);for(let k=0;k<(cap?8:5);k++){const a=h(6+k)*6.283,d=r*(.2+h(16+k)*.55),x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;if(dry(x,z,0))worn(x,z,.13+h(26+k)*.12,.1+h(36+k)*.1,a)}
+  for(let k=0;k<9;k++){const a=k/9*6.283;add('stone',fx+Math.cos(a)*.03,fy-.008,fz+Math.sin(a)*.03,.014,.016,.012,a,[0x8a8580,0x7a756e,0x9a948a][k%3])}
+  for(let k=0;k<3;k++)campLog(fx,fz,.045,k*1.05,.008,0x3a2a1e);
+  add('flame',fx,fy,fz,.03,.05,.03);smokeAt(fx,fy+.05,fz,false,.7);
+  /* log seats round it */
+  for(let k=0;k<4;k++){const a=k/4*6.283+h(3)*1.5,x=fx+Math.cos(a)*.085,z=fz+Math.sin(a)*.085;if(dry(x,z,.02))campLog(x,z,.05,-a+Math.PI/2,.014)}
+  KO.push([fx,fz,.12]);
+  /* the work of the camp, set round the edge of the trampled ground */
+  const spots=[];const nS=cap?9:6;for(let k=0;k<nS;k++){const a=k/nS*6.283+h(4)*1.2,d=r*(.62+h(5+k)*.25);spots.push([cx+Math.cos(a)*d,cz+Math.sin(a)*d,a])}
+  const used=spots.filter(([x,z])=>Math.hypot(x-fx,z-fz)>.14&&dry(x,z,.05));for(const [x,z] of used)wornPath(fx,fz,x,z,.035);
+  const jobs=['rack','wood','pots','knap','rack','pole','pots','wood','rack'];
+  used.forEach(([x,z,a],k)=>{const j=jobs[k%jobs.length],y=gy(x,z),rot=-a;if(j==='pole'&&!(cap||h(40)<.5))return;
+    if(j==='rack'){/* two posts and a crossbar, hides stretched to dry */
+      for(const sd of [-1,1])P('cyl',x,y-.005,z,rot,sd*.032,0,0,.004,.065,.004,0x5a4632);P('box',x,y+.056,z,rot,0,0,0,.075,.005,.005,0x5a4632);
+      for(const sd of [-1,1])P('box',x,y+.022,z,rot,sd*.016,0,0,.026,.034,.003,HIDE[((h(50+k)*4)|0)+(sd>0?1:0)&3]);KO.push([x,z,.05])}
+    else if(j==='wood'){/* a woodpile */for(let q=0;q<6;q++){const row=q<3?0:q<5?1:2,o=(q<3?q-1:q<5?q-3.5:0)*.013;P('tlog',x,y+.007+row*.012,z,rot,0,o,0,.05,.012,.012,q%2?0x7a5a3a:0x6b5038)}KO.push([x,z,.04])}
+    else if(j==='pots'){/* clay pots and a grinding stone */for(let q=0;q<3;q++){const ox=(q-1)*.022,s=.012+h(60+k*3+q)*.008;P('adobeCyl',x,y-.002,z,rot,ox,q===1?.012:0,0,s,s*1.3,s,[0x8a5a3a,0xa86a44,0x7a4a30][q])}
+      P('stone',x,y-.006,z,rot,0,-.025,0,.04,.012,.024,0x8a857c);KO.push([x,z,.045])}
+    else if(j==='knap'){/* a flint-knapper's stone, with flakes and cores lying round it */P('stone',x,y-.008,z,rot,0,0,0,.03,.02,.024,0x7a756e);
+      for(let q=0;q<7;q++){const aa=h(70+q)*6.283,dd=.02+h(80+q)*.025;add('stone',x+Math.cos(aa)*dd,y-.004,z+Math.sin(aa)*dd,.006+h(90+q)*.006,.004,.005,aa,q%2?0x5a5a62:0x9a948a)}KO.push([x,z,.04])}
+    else if(j==='pole'){/* a carved and painted pole, topped with spread wings in the tribe's own colour */
+      const segs=5;for(let q=0;q<segs;q++)add('cyl',x,y-.01+q*.03,z,.014,.031,.014,0,q===segs-1?nc:OCHRE[(q+((h(100)*4)|0))%4]);
+      add('box',x,y+.14,z,.075,.012,.012,rot,nc);add('box',x,y+.135,z,.012,.018,.016,rot,0xe8e0d0);KO.push([x,z,.03])}});
+  /* little garden plots on the edge of the camp, dug with sticks: the first fields */
+  if(cap||h(110)<.6){const nG=cap?3:2;for(let k=0;k<nG;k++){const a=h(120+k)*6.283,d=r+.12+h(130+k)*.08,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d,t=tileAt(x,z);
+    if(t<0||isWater(t)||owner[t]!==n.id||riverNear(x,z,.06))continue;wornPath(fx,fz,x,z,.03);const y=gy(x,z);add('bed',x,y-.008,z,.09,.012,.065,-a,0xffffff);
+    for(let q=0;q<6;q++){const u=(q%3-1)*.026,v=(q<3?-1:1)*.016,ca=Math.cos(-a),sa=Math.sin(-a);add('bloom',x+u*ca+v*sa,y+.004,z-u*sa+v*ca,.012,.016,.012,0,q%2?0x5a8a3a:0x6a9a42)}
+    for(let q=0;q<8;q++){const t2=q/8*6.283,X=x+Math.cos(t2)*.065,Z=z+Math.sin(t2)*.055;add('cyl',X,gy(X,Z)-.005,Z,.003,.03,.003,0,0x6a5236)}/* a stick fence against the deer */
+    KO.push([x,z,.08])}}
+  /* a dugout canoe drawn up on the nearest shore */
+  {let best=null;for(let q=0;q<16&&!best;q++){const a=q/16*6.283+h(140),ux=Math.cos(a),uz=Math.sin(a);let dry=null;
+    for(let d=.25;d<=1.1;d+=.03){const x=cx+ux*d,z=cz+uz*d,t=tileAt(x,z);if(t<0)break;const g=gy(x,z);if(g>waterY+.006){dry=d;continue}if(g<waterY-.004&&dry!=null&&d-dry<.1){best=[cx+ux*dry,cz+uz*dry,a];break}}}
+    if(best){const [x,z,a]=best,y=Math.max(gy(x,z),waterY);wornPath(fx,fz,x,z,.03);add('boat',x,y+.008,z,.11,.026,.024,-a+.3,0x5a3a22);add('box',x+Math.cos(a+1.8)*.03,y+.002,z+Math.sin(a+1.8)*.03,.05,.004,.008,-a+.5,0x7a5a3a);KO.push([x,z,.06])}}
+}
+function cityCenter(n,c,cx,cy,cz,e,cap,i0){if(e===0){stoneCamp(n,c,cx,cy,cz,cap,i0);return}
   const r=Math.max(.07,(cap?.3:.15)*CC_SZ);
   /* a square at the water's edge or out in a lagoon stands on a stone footing above the highest tide and the waves, not under them */
   if(e>=1){let lo=cy;for(let q=0;q<8;q++){const a=q/8*6.283;lo=Math.min(lo,groundY(cx+Math.cos(a)*r*.95,cz+Math.sin(a)*r*.95))}lo=Math.min(lo,groundY(cx,cz));
@@ -1447,6 +1531,7 @@ function buildCity(n,c,ci,e,gold,lvl){{const i0=c.y*W+c.x,cap=ci===0,ox=wx(c.x),
         const ly=lx===cx&&lz===cz?cy:surfY(lx,lz);LAST_LM='';solid(()=>{if(lag0&&e>=3)lagoonCapital(n,cx,cy,cz,e);else{if(la!=null)ROTF={x:lx,z:lz,a:la,c:Math.cos(la),s:Math.sin(la)};try{landmark(n,lx,ly,lz,e)}finally{ROTF=null}}},lx,lz,0,true);c._seat=la!=null?[lx,lz]:null;
         /* the castle with its moat keeps its own ground; a temple or palace that is not a castle needs much less */
         let kr2=e>=3&&e<=4&&!lag0?(LAST_LM==='castle'?.64:.36):kr;if(LASTFOOT&&!lag0)kr2=Math.min(kr2,Math.max(LASTFOOT.hw,LASTFOOT.hd)+.03);/* keep clear only the ground the seat really takes */KO.push([lx,lz,kr2]);CR0=lx===cx&&lz===cz?Math.max(.3,kr2):.3;cityCenter(n,c,cx,cy,cz,e,cap,i0)}
+      if(e===0&&c._campKO)for(const q of c._campKO)KO.push(q);c._campKO=null;
       const CO=cap&&e>=3&&e<=4&&!c._seat?2.3:1;
       /* the wonder and the temple stand clear of rivers and brooks: if their usual spot is wet, they move round the centre */
       const dryOff=(ox,oz,r)=>{for(let q=0;q<8;q++){const a=q*.785,x=cx+ox*Math.cos(a)-oz*Math.sin(a),z=cz+ox*Math.sin(a)+oz*Math.cos(a);if(!riverNear(x,z,r)&&groundY(x,z)>waterY+.03)return [x,z]}return [cx+ox,cz+oz]};
@@ -1519,6 +1604,13 @@ function buildCity(n,c,ci,e,gold,lvl){{const i0=c.y*W+c.x,cap=ci===0,ox=wx(c.x),
         if(sl.st>=0)reach.set(sl.st,Math.max(reach.get(sl.st)||0,sl.at+.12));
         if(!lagoon||groundY(sl.fx,sl.fz)>waterY+.02){c._poi.pts.push([sl.fx,sl.fz]);c._doors.push([sl.fx,sl.fz,sl.x,sl.z])}
         if(!far&&e>=1&&e<=5&&hk<.24)smokeAt(sl.x,y+.13*(1+sl.core*.6),sl.z,false,.25)}
+      /* a Stone Age band lives round its fire: huts the plan had no room for go up in a loose ring round the camp, doors to the hearth */
+      const campN=Math.min(count,cap?18:10);if(e===0&&placed<campN){for(let ring=0;ring<8&&placed<campN;ring++){const rr=(cap?.4:.3)+ring*.075,m=Math.round(rr*6.283/.15);
+        for(let q=0;q<m&&placed<campN;q++){if(hash(i0*5.3+q*17+ring*29)<.3)continue;const a=(q+(hash(i0*2.9+q*13+ring)-.5)*.8)/m*6.283+hash(i0*3.9+ring)*1.3+ring*.4,dr=(hash(i0+q*7+ring)-.5)*.18,x=cx+Math.cos(a)*(rr+dr),z=cz+Math.sin(a)*(rr+dr),ti=tileAt(x,z);
+          if(ti<0||isWater(ti)||owner[ti]!==n.id||riverNear(x,z,.08))continue;if(KO.some(o=>Math.hypot(x-o[0],z-o[1])<o[2]+.07)||HP.some(o=>Math.hypot(x-o[0],z-o[1])<o[2]+.08))continue;
+          let mn=1e9,mx=-1e9;for(const [u,v] of [[0,0],[.06,0],[-.06,0],[0,.06],[0,-.06]]){const yy=groundY(x+u,z+v);mn=Math.min(mn,yy);mx=Math.max(mx,yy)}if(mx-mn>.05||mn<waterY+.01)continue;
+          const rot=Math.atan2(cx-x,cz-z),hk=hash(c.x*31+c.y*17+(k+=1)*13);if(!solid(()=>dwelling(n,x,mx,z,rot,e,hk,k,0),x,z,rot,false))continue;
+          placed++;HP.push([x,z,.09]);occupied.add(ti);bareRect(x,z,rot,.14,.14);c._poi.pts.push([x+Math.sin(rot)*.09,z+Math.cos(rot)*.09]);c._doors.push([x+Math.sin(rot)*.09,z+Math.cos(rot)*.09,x,z]);if(!far&&hk<.3)smokeAt(x,mx+.09,z,false,.2)}}}
       /* a walled city is packed: every open patch inside the wall fills with houses, each facing the nearest lane, wall to wall with its neighbours */
       let lanes=null;c._KO=KO;c._lanes=null;if(packed){lanes=c._lanes=townLanes(n,plan,cx,cz,wR,CR0,KO,i0,ox,oz);if(e>=1)add(e>=3?'plazaStone':'plazaDirt',cx,cy-.014,cz,(CR0+.075)*2,.016,(CR0+.075)*2,hash(i0)*6);/* the square is paved right up to the house fronts round it */packInside(n,c,plan.streets.filter(s=>s.main).concat(lanes),cx,cz,inWall,CR0,e,KO,HP,k)}
       if(e>=2&&!lagoon)townQuays(ox,oz,(WALLR||plan.wallR||(cap?.9:.55))+.1,packed?(x,z)=>inWall(x,z,0):(x,z)=>Math.hypot(x-ox,z-oz)<(WALLR||(cap?.9:.55)),e);
