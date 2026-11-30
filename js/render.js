@@ -109,7 +109,7 @@ function pixSnap(on){if(!on){if(PXS.on){cam.position.sub(PXS.d);cam.updateMatrix
 function renderFrame(){renderFrame0()}
 function renderFrame0(){/* the near clipping plane follows the zoom: zoomed out, depth precision stays fine enough that shore sand and water do not flicker */
   {const nr=clamp(camDist*.012,.02,2.5);if(Math.abs(cam.near-nr)>nr*.05){cam.near=nr;cam.updateProjectionMatrix()}}if(typeof cullTick==='function'&&settings.cull!==false)cullTick();shadowTick();pixTick();
-  if(!postActive()){PLU.uPL.value=0;renderer.render(scene,cam);return}
+  if(!postActive()||(typeof PT!=='undefined'&&PT&&PT.post)){PLU.uPL.value=0;renderer.render(scene,cam);return}
   renderer.getDrawingBufferSize(POST.size);const w=POST.size.x,h=POST.size.y;
   if(!POST.rt||POST.rt.width!==w||POST.rt.height!==h){if(POST.rt){POST.rt.depthTexture.dispose();POST.rt.dispose()}
     const flt=renderer.capabilities.isWebGL2&&(renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float'));
@@ -123,6 +123,7 @@ function renderFrame0(){/* the near clipping plane follows the zoom: zoomed out,
   postU.uWaterY.value=waterY;postU.uMist.value=(P.mist??.5)*(1-.7*smooth(.02,.3,Math.sin(dayT*6.283)-.1)+.2*(typeof weatherDim!=='undefined'?weatherDim:0));postU.uMistCol.value.copy(scene.fog.color);
   postU.uSat.value=P.sat*(pixN&&P.pixSat?P.pixSat:1);postU.uCon.value=P.con*(pixN&&P.pixCon?P.pixCon:1);postU.uLift.value.fromArray(P.lift||[0,0,0]);postU.uGain.value.fromArray(P.gain||[1,1,1]);postU.uVig.value=P.vig||0;
   postU.uTilt.value=(P.tilt||0)*(P.tiltAll?1-.35*smooth(40,160,camDist):P.tiltFar?smooth(9,34,camDist):1-smooth(20,60,camDist));postU.uTiltB.value.fromArray(P.tiltB||[.08,.42]);postU.uTiltN.value=P.tiltN||16;postU.uNoAA.value=pixN?1:0;postU.uPix.value=pixN?(P.pixL||18):0;postU.uLine.value=P.line||(pixN?(P.pixLine==null?.5:P.pixLine):0);postU.uPoster.value=P.poster||0;postU.uPaper.value=P.paper||0;postU.uBloom.value=POST.flt?(P.bloom||0):0;postU.uGrain.value=P.grain||0;postU.uBars.value=P.bars||0;
+  if(typeof PT!=='undefined'&&PT){if(PT.ao)postU.uAO.value=0;if(PT.tilt)postU.uTilt.value=0;if(PT.bloom)postU.uBloom.value=0}
   PLU.uPL.value=1;PLU.uPE.value=postU.uExp.value;renderer.setRenderTarget(POST.rt);renderer.render(scene,cam);
   /* the small copies, only for the effects that use them (WebGL 2 makes their mip chains) */
   const wantT=postU.uTilt.value>0,wantB=postU.uBloom.value>0;postU.uHalf.value=0;

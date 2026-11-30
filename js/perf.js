@@ -95,3 +95,55 @@ const HALF={n:0};
 {const _rf3=renderFrame;renderFrame=function(){HALF.n++;return _rf3.apply(this,arguments)}}
 document.addEventListener('DOMContentLoaded',()=>{for(const f of ['updateWalkers','updateCaravans','updateLife','updateLiving']){const o=window[f];if(typeof o!=='function')continue;let acc=0;
   window[f]=function(dt){if(perfOn()&&PERF.tier>=2&&(HALF.n&1)&&!(typeof camMoveT!=='undefined'&&performance.now()-camMoveT<200)){acc+=dt||0;return}const a=[...arguments];if(typeof a[0]==='number'){a[0]+=acc;acc=0}return o.apply(this,a)}}});
+
+/* ---------- the performance test ----------
+   Measures this computer, not a guess: with every frame cap lifted and the resolution held still, it times the frames with everything on,
+   then switches one part of the picture off at a time, and ranks what each one costs. Nothing is changed for good: every part is put back. */
+let PT=null;
+function perfTest(){if(PT)return;closeModal();
+  const isTree=n=>(typeof TREE_KITS!=='undefined'&&TREE_KITS.includes(n))||/^(lo|g)_/.test(n)||n==='townTree';
+  const kits=f=>{const L=[];if(typeof KITS!=='undefined')for(const n in KITS){const K=KITS[n];if(K&&K.mesh&&f(n))L.push(K.mesh)}return L};
+  const hide=list=>{const was=list.map(m=>m.visible);list.forEach(m=>m.visible=false);return ()=>list.forEach((m,i)=>m.visible=was[i])};
+  const flag=k=>()=>{PT[k]=1;return ()=>{PT[k]=0}};
+  const setting=k=>()=>{const was=settings[k];settings[k]=false;return ()=>{settings[k]=was}};
+  const STEPS=[
+    ['post','All look effects','Settings: Look effects',flag('post')],
+    ['tilt','Miniature blur (tilt-shift)','Part of the look effects',flag('tilt')],
+    ['ao','Contact shadows in corners (ambient occlusion)','Graphics quality Low turns it off',flag('ao')],
+    ['bloom','Glow round bright light','Part of the look effects',flag('bloom')],
+    ['shadows','Sun shadows','Settings: Shadows',()=>{const was=renderer.shadowMap.enabled;setShadowsLive(false);return ()=>setShadowsLive(was)},1800],
+    ['res','Half the screen resolution','Power: Battery saver draws fewer pixels',()=>{const was=dynScale;dynScale=was*.5;resize();return ()=>{dynScale=was;resize()}},1200],
+    ['ocean','Live ocean waves','Settings: Ocean waves',setting('ocean')],
+    ['people','People walking around','Settings: People walking around',setting('people')],
+    ['trees','Trees and forests','Settings: 3D models makes them simpler',()=>hide(kits(isTree))],
+    ['town','Houses and buildings','Settings: 3D models makes them simpler',()=>hide(kits(n=>!isTree(n)))],
+    ['clouds','Clouds','Settings: Clouds',setting('clouds')],
+    ['sim','The world itself (paused)','Slower game speeds do less work',()=>{const was=speedIdx;speedIdx=0;return ()=>{speedIdx=was}}]];
+  const bar=document.createElement('div');bar.id='ptBar';bar.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:rgba(30,24,18,.92);color:#f4ead8;padding:10px 16px;border-radius:10px;font:14px/1.4 inherit;box-shadow:0 4px 18px rgba(0,0,0,.35);display:flex;gap:14px;align-items:center';
+  bar.innerHTML='<span id="ptMsg">Testing performance…</span><button class="btn" id="ptStop">Stop</button>';document.body.appendChild(bar);
+  let stop=false;bar.querySelector('#ptStop').onclick=()=>{stop=true};
+  const say=t=>{const m=document.getElementById('ptMsg');if(m)m.textContent=t};
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  /* frames counted by their own clock: the average time between them, so a slow frame anywhere in the picture shows */
+  const measure=ms=>new Promise(res=>{let n=0,t0=0;const f=t=>{if(!t0)t0=t;else n++;if((t-t0<ms||n<6)&&t-t0<ms*4&&!stop)requestAnimationFrame(f);else res(n?(t-t0)/n:0)};requestAnimationFrame(f)});
+  PT={};(async()=>{const out=[];let base=0;
+    try{say('Getting ready… keep the view still');await wait(1500);
+      say('Everything on');const b1=await measure(3000);
+      for(let i=0;i<STEPS.length&&!stop;i++){const [k,label,hint,apply,settle]=STEPS[i];say(`${i+1} of ${STEPS.length}: without ${label.toLowerCase()}`);
+        const undo=apply();try{await wait(settle||700);out.push({k,label,hint,ms:await measure(2500)})}finally{undo()}await wait(500)}
+      say('Everything on again');const b2=stop?b1:await measure(3000);base=(b1+b2)/2}
+    finally{PT=null;bar.remove()}
+    if(stop||!base)return;perfResults(base,out)})()}
+function perfResults(base,out){const fps=ms=>ms>0?1000/ms:0,B=fps(base),F=v=>v<10?v.toFixed(1):Math.round(v),G=g=>g>=(B<10?.05:.5)?'+'+F(g):'±0';
+  for(const r of out){r.fps=fps(r.ms);r.gain=r.fps-B}
+  const rows=out.filter(r=>r.k!=='post').sort((a,b)=>b.gain-a.gain),post=out.find(r=>r.k==='post'),top=Math.max(1,...out.map(r=>r.gain));
+  const line=r=>`<tr><td>${r.label}<div class="note" style="margin:0">${r.hint}</div></td><td style="text-align:right;white-space:nowrap">${F(r.fps)} fps</td>
+    <td style="width:38%"><div style="height:10px;border-radius:5px;background:${r.gain>B*.08?'#c8742e':'#8a7a62'};width:${Math.max(2,Math.round(Math.max(0,r.gain)/top*100))}%"></div></td>
+    <td style="text-align:right;white-space:nowrap">${G(r.gain)}</td></tr>`;
+  const cap=settings.power==='max'?'':` In play, ${settings.power==='saver'?'Battery saver holds the game to 30 frames a second while you move and 15 when the view is still':'Balanced holds a still view to 30 frames a second and allows 60 while you move it'}; Power: Maximum lifts that.`;
+  const vs=B>55?' This computer already reaches the screen’s own rate with everything on, so the gains below are small.':'';
+  openModal(`<h2>What slows the game here</h2>
+    <p>With everything on and no frame limit this computer draws <b>${F(B)} frames a second</b> (${base.toFixed(1)} ms a frame).${vs}${cap}</p>
+    <p class="note">Each row is the frame rate with that one part switched off, and how much it gains. ${post?`All look effects together: ${F(post.fps)} fps (${G(post.gain)}).`:''}</p>
+    <table style="width:100%;border-collapse:collapse;margin:8px 0">${rows.map(line).join('')}</table>
+    <div class="row"><div class="flex"></div><button class="btn" data-p="perftest">Test again</button><button class="btn primary" data-p="back">Done</button></div>`)}

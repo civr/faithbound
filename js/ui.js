@@ -706,7 +706,7 @@ $('#modalBox').addEventListener('click',e=>{const fm=e.target.closest('[data-fm]
     if(p==='resume')closeModal();
     if(p==='save'){closeModal();if(account.sync&&account.sync.conflict){account.said.conflict=0;syncConflict(account.sync.meta);return}saveGame().then(w=>w==='conflict'?0:toast(w==='none'?'Could not save':'Game saved',w==='cloud'?'Saved to your account on the server.':w==='local'?(account.user?'Server unreachable; saved in this browser for now.':'Saved in this browser.'):'The browser refused to store it.'))}
     if(p==='load'){closeModal();if(account.user){openWorlds();return}if(loadGame()){toast('Save loaded',`Year ${year}.`);updateHUD();selected=-1;renderNationCard()}}
-    if(p==='settings')openSettings();if(p==='help')openHelp();
+    if(p==='settings')openSettings();if(p==='help')openHelp();if(p==='perftest'){perfTest();return}
     if(p==='quit'){saveGame();closeModal();playing=false;closeSheet();$('#hud').classList.add('hidden');$('#title').classList.remove('hidden');$('#setup').hidden=true;$('#titleMain').hidden=false;renderTitle()}
     if(p==='back')playing?openPause():closeModal();return}
   const dm=e.target.closest('[data-mood]');if(dm){settings.mood=dm.dataset.mood;saveSettings();openSettings();return}
@@ -771,6 +771,8 @@ function openSettings(){setTimeout(()=>$('#modalBox').classList.add('setbox'),0)
     <p class="note">Lower quality draws fewer trees and smaller shadows. Use it on older phones.</p></div>
     <div class="sec"><span class="lab">Power</span><div class="seg">${[['saver','Battery saver'],['balanced','Balanced'],['max','Maximum']].map(([k,l])=>`<button data-pow="${k}" aria-pressed="${(settings.power||'balanced')===k}">${l}</button>`).join('')}</div>
     <p class="note">Balanced runs at 60 frames a second while you move the view and 30 when it is still, at a slightly lower resolution on sharp screens. Battery saver halves that again with fewer pixels, so laptops stay cool and quiet. Maximum has no limits and the sharpest shadows.</p></div>
+    <div class="sec"><span class="lab">What slows the game</span><button class="btn" data-p="perftest">Test performance</button>
+    <p class="note">Switches each part of the picture off in turn for a few seconds and measures the frame rate on this computer, then shows what costs the most. Takes about 45 seconds; keep the view still while it runs.</p></div>
     <div class="sec"><span class="lab">Pixel art</span><div class="seg">${PIX_SIZES.map(([k,l])=>`<button data-pixsize="${k}" aria-pressed="${String(settings.pixelSize??2)===String(k)}">${l}</button>`).join('')}</div>
     <p class="note">The world is drawn in crisp pixels: bigger pixels look more retro and run faster. Off draws it smooth instead.</p></div>
     <div class="sec"><span class="lab">Interface size</span><div class="seg">${UI_SIZES.map(([k,l])=>`<button data-uisize="${k}" aria-pressed="${String(settings.uiSize??'auto')===String(k)}">${l}</button>`).join('')}</div>
@@ -830,7 +832,7 @@ function reportErr(where,e){frameErrs++;const m=(e&&e.message)||String(e);consol
 let jobs=[],lastDraw=0,onBattery=false,propCam={x:0,z:0},roadSig='',lastRoads=0,bordersUrgent=false,dynScale=1,frameEMA=16,dynT=0;
 try{if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>{onBattery=!b.charging};u();b.addEventListener('chargingchange',u)}).catch(()=>{})}catch(e){}
 let camMoveT=0,camSig=null;
-function fpsCap(){const p=settings.power||'balanced';if(p==='max')return 0;const now=performance.now();
+function fpsCap(){if(typeof PT!=='undefined'&&PT)return 0;/* the performance test measures without any cap */const p=settings.power||'balanced';if(p==='max')return 0;const now=performance.now();
   /* only movement you could see counts: the camera's slow settling onto the ground does not */
   if(typeof cam!=='undefined'){const P=cam.position,Q=cam.quaternion,L=camSig||(camSig={x:P.x,y:P.y,z:P.z,qx:Q.x,qy:Q.y,qw:Q.w}),tol=Math.max(.004,(typeof camDist!=='undefined'?camDist:10)*.0012);
     if(Math.abs(P.x-L.x)+Math.abs(P.y-L.y)+Math.abs(P.z-L.z)>tol||Math.abs(Q.x-L.qx)+Math.abs(Q.y-L.qy)+Math.abs(Q.w-L.qw)>.0008){Object.assign(L,{x:P.x,y:P.y,z:P.z,qx:Q.x,qy:Q.y,qw:Q.w});camMoveT=now}}
@@ -838,7 +840,7 @@ function fpsCap(){const p=settings.power||'balanced';if(p==='max')return 0;const
   /* on battery a still view drops to 30, but moving the camera stays smooth; only Battery saver holds it down while moving */
   const md=$('#modal');if((onBattery&&p==='saver')||!playing||(md&&!md.hidden)||(document.hasFocus&&!document.hasFocus()))f=Math.min(f,p==='saver'?15:30);return f}
 function frame(now){requestAnimationFrame(frame);const cap=fpsCap();if(cap&&now-lastDraw<1000/cap-2)return;const gap=now-lastDraw;lastDraw=now;
-  if(gap<250){frameEMA=frameEMA*.95+gap*.05;dynT+=gap;if(dynT>1500&&(settings.power||'balanced')!=='max'){dynT=0;const want=1000/(cap||60);
+  if(gap<250){frameEMA=frameEMA*.95+gap*.05;dynT+=gap;if(dynT>1500&&(settings.power||'balanced')!=='max'&&!(typeof PT!=='undefined'&&PT)){dynT=0;const want=1000/(cap||60);
     if(frameEMA>want*1.35&&dynScale>(typeof PERF!=='undefined'?PERF.minScale:.6)){dynScale=Math.max(typeof PERF!=='undefined'?PERF.minScale:.6,dynScale-.1);resize()}else if(frameEMA<want*1.08&&dynScale<1){dynScale=Math.min(1,dynScale+.05);resize()}}}try{frameBody(now)}catch(e){reportErr('frame',e)}}
 function frameBody(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
