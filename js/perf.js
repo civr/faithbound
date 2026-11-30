@@ -140,7 +140,7 @@ function perfResults(base,out){const fps=ms=>ms>0?1000/ms:0,B=fps(base),F=v=>v<1
   const line=r=>`<tr><td>${r.label}<div class="note" style="margin:0">${r.hint}</div></td><td style="text-align:right;white-space:nowrap">${F(r.fps)} fps</td>
     <td style="width:38%"><div style="height:10px;border-radius:5px;background:${r.gain>B*.08?'#c8742e':'#8a7a62'};width:${Math.max(2,Math.round(Math.max(0,r.gain)/top*100))}%"></div></td>
     <td style="text-align:right;white-space:nowrap">${G(r.gain)}</td></tr>`;
-  const cap=settings.power==='max'?'':` In play, ${settings.power==='saver'?'Battery saver holds the game to 30 frames a second while you move and 15 when the view is still':'Balanced holds a still view to 30 frames a second and allows 60 while you move it'}; Power: Maximum lifts that.`;
+  const cap=settings.power==='max'?'':` In play, ${settings.power==='saver'?'Battery saver holds the game to 30 frames a second while you move and 15 when the view is still':(onBattery?'on battery Balanced holds a still view to 30 frames a second and allows 60 while you move it':'Balanced allows up to 60 frames a second')}; Power: Maximum lifts that.`;
   const vs=B>55?' This computer already reaches the screen’s own rate with everything on, so the gains below are small.':'';
   openModal(`<h2>What slows the game here</h2>
     <p>With everything on and no frame limit this computer draws <b>${F(B)} frames a second</b> (${base.toFixed(1)} ms a frame).${vs}${cap}</p>

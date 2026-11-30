@@ -586,10 +586,10 @@ function townLanes(n,plan,cx,cz,wR,cR,KO,i0,ox=cx,oz=cz){const L=[],mains=plan.s
     const inner=(x,z)=>{const d=Math.hypot(x-cx,z-cz),D=Math.hypot(x-ox,z-oz);return d>rI+.06&&D<wallRadAt(wR,i0,Math.atan2(z-oz,x-ox),plan.wallProf)-(wR-rO)-.06};
     const okDry=(x,z)=>{const t=tileAt(x,z);if(t<0||isWater(t)||owner[t]!==n.id||biome[t]>=11)return false;if(groundY(x,z)<waterY+.016)return false;
       if(KO.some(q=>Math.hypot(x-q[0],z-q[1])<q[2]+.012))return false;return Math.abs(groundY(x+.05,z)-groundY(x-.05,z))+Math.abs(groundY(x,z+.05)-groundY(x,z-.05))<.1};
-    const G=new Map(),gk=(x,z)=>Math.floor(x/.1)+','+Math.floor(z/.1);let LID=0;
+    const G=new Map(),gk=(x,z)=>Math.floor(x/.1)*73856093^Math.floor(z/.1)*19349663;let LID=0;
     const addPt=(x,z,id)=>{const k=gk(x,z);let A=G.get(k);if(!A)G.set(k,A=[]);A.push([x,z,id])};
     const near=(x,z,r,skip,skip2)=>{let best=null,bd=r;const gx=Math.floor(x/.1),gz=Math.floor(z/.1),m=Math.ceil(r/.1);
-      for(let a=-m;a<=m;a++)for(let b=-m;b<=m;b++){const A=G.get((gx+a)+','+(gz+b));if(A)for(const q of A){if(q[2]===skip||q[2]===skip2)continue;const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;best=q}}}return best?[best,bd]:null};
+      for(let a=-m;a<=m;a++)for(let b=-m;b<=m;b++){const A=G.get((gx+a)*73856093^(gz+b)*19349663);if(A)for(const q of A){if(q[2]===skip||q[2]===skip2)continue;const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;best=q}}}return best?[best,bd]:null};
     const net=[];for(const st of mains){const id=++LID;for(const q of st.pts)addPt(q[0],q[1],id);net.push({pts:st.pts,id,gen:0})}
     for(const l of L){const id=++LID;for(const q of l.pts)addPt(q[0],q[1],id);net.push({pts:l.pts,id,gen:0})}
     const grow=(p0,h,parent)=>{const id=++LID,pts=[[p0[0],p0[1]]],maxL=.4+R_()*.7,bend=(R_()-.5)*.06;let x=p0[0],z=p0[1],len=0,wet=0,close=0,joined=false;
@@ -613,8 +613,8 @@ function packInside(n,c,lanes,cx,cz,inWall,cR,e,KO,HP,k0){
   /* houses stand in rows along both sides of every lane, wall to wall, fronts to the street, two deep where the block allows,
      so the town inside the wall is solid with houses and every house opens onto a street */
   const SP=[];for(const st of lanes)for(let i=1;i<st.pts.length;i++){const a=st.pts[i-1],b=st.pts[i];for(let q=0;q<4;q++){const t=q/4;SP.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}
-  const G=new Map(),gk=(x,z)=>Math.floor(x/.15)+','+Math.floor(z/.15);for(const q of SP){const kk=gk(q[0],q[1]);if(!G.has(kk))G.set(kk,[]);G.get(kk).push(q)}
-  let NQ=null;const nearSt=(x,z)=>{const gx=Math.floor(x/.15),gz=Math.floor(z/.15);let bd=9;NQ=null;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=G.get((gx+a)+','+(gz+b));if(L)for(const q of L){const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;NQ=q}}}return bd};
+  const G=new Map(),gk=(x,z)=>Math.floor(x/.15)*73856093^Math.floor(z/.15)*19349663;for(const q of SP){const kk=gk(q[0],q[1]);if(!G.has(kk))G.set(kk,[]);G.get(kk).push(q)}
+  let NQ=null;const nearSt=(x,z)=>{const gx=Math.floor(x/.15),gz=Math.floor(z/.15);let bd=9;NQ=null;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const L=G.get((gx+a)*73856093^(gz+b)*19349663);if(L)for(const q of L){const d=Math.hypot(q[0]-x,q[1]-z);if(d<bd){bd=d;NQ=q}}}return bd};
   const P_=c._poi,D_=c._doors;let kk=k0;
   const fits=(x,z,w,dd,rot,lim)=>{const t=tileAt(x,z);if(t<0||isWater(t)||owner[t]!==n.id||river[t]||riverNear(x,z,.06))return null;
     if(Math.hypot(x-cx,z-cz)<cR+dd*.4||!inWall(x,z,Math.max(w,dd)*.55+.012))return null;
@@ -641,7 +641,6 @@ function packInside(n,c,lanes,cx,cz,inWall,cR,e,KO,HP,k0){
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const q of SP){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);z0=Math.min(z0,q[1]);z1=Math.max(z1,q[1])}
   for(let gx=x0;gx<=x1;gx+=.05)for(let gz=z0;gz<=z1;gz+=.05){const hk=hash(gx*97.3+gz*61.1+k0*.37),x=gx+(hash(hk*3.1)-.5)*.02,z=gz+(hash(hk*5.9)-.5)*.02;
     if(!inWall(x,z,.07))continue;const d0=nearSt(x,z);if(d0<.078||d0>.2||!NQ)continue;const q=NQ,rot=Math.atan2(q[0]-x,q[1]-z),w=.064+hash(hk*7)*.022,dd=.062+hash(hk*11)*.014;
-    if(HP.some(h=>Math.abs(h[0]-x)<.09&&Math.abs(h[1]-z)<.09&&Math.hypot(h[0]-x,h[1]-z)<h[2]*.8))continue;
     const F=fits(x,z,w,dd,rot,.07);if(!F)continue;const [t,mn,mx]=F,sl={x,z,rot,w,d:dd,core:.55,terr:true};kk++;
     if(solid(()=>{if(mx-mn>.012)add('stone',x,mn-.03,z,w*1.04,mx-mn+.03,dd*1.04,rot,0xa8a090);terraceHouse(n,sl,mx,e,hk)},x,z,rot,false,-.012)){HP.push([x,z,Math.max(w,dd)*.62]);occupied.add(t);
       const fx=x+Math.sin(rot)*(dd/2+.02),fz=z+Math.cos(rot)*(dd/2+.02);if(D_)D_.push([fx,fz,x,z])}}}
@@ -788,10 +787,14 @@ function terraceHouse0(n,sl,y,e,hk){const cu=cultOf(n),x=sl.x,z=sl.z,rot=sl.rot,
   house(x,y,z,rot,w,d,hh2,wall,wc,roof,rc,e>=3&&hash(hk*8.8)<.4,{hk:hk*.44})}
 function townInfill(n,plan,cx,cz,HP,i0,KO,lanes){const ds=HP.map(h=>Math.hypot(h[0]-cx,h[1]-cz)).sort((a,b)=>a-b),RT=ds[Math.floor(ds.length*.85)]+.06,st=.085;
   const SP=[];for(const s of plan.streets.concat(lanes||[]))for(const q of s.pts)SP.push(q);
+  /* houses and street points sorted into a coarse grid, so each spot looks only at its neighbours rather than at every house in town */
+  const C=.2,grid=(L,ext)=>{const G=new Map();for(const q of L){const r=ext?ext(q):0,x0=Math.floor((q[0]-r)/C),x1=Math.floor((q[0]+r)/C),z0=Math.floor((q[1]-r)/C),z1=Math.floor((q[1]+r)/C);
+      for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++){const k=a*73856093^b*19349663;let A=G.get(k);if(!A)G.set(k,A=[]);A.push(q)}}return G},
+    GH=grid(HP,h=>h[2]+.05),GS=grid(SP,()=>.055),EMPTY=[],near=(G,x,z)=>G.get(Math.floor(x/C)*73856093^Math.floor(z/C)*19349663)||EMPTY;
   for(let gx=-RT;gx<=RT;gx+=st)for(let gz=-RT;gz<=RT;gz+=st){const hv=hash(i0*7.7+gx*131.3+gz*71.9),x=cx+gx+(hash(hv*9.1)-.5)*.05,z=cz+gz+(hash(hv*5.3)-.5)*.05,d=Math.hypot(x-cx,z-cz);
     if(d>RT||d<plan.pr+.08||hv<.5)continue;const inW=plan.wallR>.3&&d<plan.wallR+.05;const t=tileAt(x,z);if(t<0||isWater(t)||owner[t]!==n.id||fieldTiles.has(t))continue;const y=groundY(x,z);if(y<waterY+.03)continue;
-    let ok=true;for(const h of HP)if(Math.hypot(h[0]-x,h[1]-z)<h[2]+.05){ok=false;break}if(!ok)continue;
-    for(const q of SP)if(Math.hypot(q[0]-x,q[1]-z)<.055){ok=false;break}if(!ok)continue;
+    let ok=true;for(const h of near(GH,x,z))if(Math.hypot(h[0]-x,h[1]-z)<h[2]+.05){ok=false;break}if(!ok)continue;
+    for(const q of near(GS,x,z))if(Math.hypot(q[0]-x,q[1]-z)<.055){ok=false;break}if(!ok)continue;
     if(KO&&KO.some(q=>Math.hypot(x-q[0],z-q[1])<q[2]+.05))continue;
     /* inside the walls and in the heart of the town: courtyard gardens and shrubs; a few small fruit trees only out at the edge */
     const r=inW||d<RT*.78?.32+hash(hv*3.7)*.62:hash(hv*3.7);
@@ -1314,6 +1317,10 @@ function metroPlan(c,cap,e,MR,key,R_,cx,cz,pr,bad,free,mark){const streets=[],sl
   slots.sort((a,b)=>a.dd-b.dd);return {key,streets,slots,pr,metro:MR}}
 /* towns are cached: a town whose look has not changed is replayed from its recorded instances instead of rebuilt */
 const CITYCACHE=new WeakMap();let setsPatched=false;
+/* the last couple of versions of each town are kept too: a town the camera passes back and forth (near, far, near) is replayed, not rebuilt each time */
+const CITYALT=new WeakMap();
+function cacheHit(c,key){const h=CITYCACHE.get(c);if(h&&h.key===key)return h;const A=CITYALT.get(c),a=A&&A.get(key);if(!a)return h;A.delete(key);if(h)A.set(h.key,h);CITYCACHE.set(c,a);return a}
+function cacheKeep(c,Rc){const old=CITYCACHE.get(c);if(old&&old.key!==Rc.key){let A=CITYALT.get(c);if(!A)CITYALT.set(c,A=new Map());A.delete(old.key);A.set(old.key,old);while(A.size>2)A.delete(A.keys().next().value)}CITYCACHE.set(c,Rc)}
 function patchSets(){if(setsPatched)return;setsPatched=true;for(const [S_,key] of [[occupied,'occ'],[bare,'bare'],[bgrid,'bg']]){const o=S_.add.bind(S_);S_.add=v=>{if(REC)REC[key].push(v);return o(v)}}}
 const townGrowth=c=>c.born==null?1:clamp((year-c.born)/200,.15,1);
 function cityKey(n,c,ci,e,lvl,gold,cap){const MR=metroRadius(n,c,cap,e),rad=Math.ceil(Math.max(MR,.6))+1;let oh=0;
@@ -1342,13 +1349,13 @@ function rebuildCities(){patchSets();RB0=performance.now();for(const n of nation
 let RC_SIG='';
 const cityModelsSame=h=>typeof mdlSame!=='function'||mdlSame(h.mu);
 function rcSig(){roadPlan();let s=hamletSig()+'#'+terrBase+'/'+settings.quality+'/'+(settings.models!==false)+'/'+(typeof MDL_VER!=='undefined'?MDL_VER:0)+'/'+lookKey+'/'+settings.arch+'/';for(const n of nations){if(!n.alive)continue;const e=n.era,gold=n.golden>year,lvl=Math.floor(Math.min(TOWN_MAX,cityLevel(n)+(gold?1.5:0))*2)/2;
-    n.cities.forEach((c,ci)=>{const key=cityKey(n,c,ci,e,lvl,gold,ci===0),hit=CITYCACHE.get(c);s+=(hit&&hit.key===key&&cityModelsSame(hit)?'=':'!')+c.x+','+c.y+';'})}
+    n.cities.forEach((c,ci)=>{const key=cityKey(n,c,ci,e,lvl,gold,ci===0),hit=cacheHit(c,key);s+=(hit&&hit.key===key&&cityModelsSame(hit)?'=':'!')+c.x+','+c.y+';'})}
   s+='|'+coves.map(c=>c.x+','+c.y).join(';')+'|'+ruins.map(r=>r.x+','+r.y+':'+Math.floor((year-r.year)/10)).join(';')+'|'+deposits.map(d=>d.i+d.k+':'+owner[d.i]+':'+(owner[d.i]>=0&&nations[owner[d.i]]?nations[owner[d.i]].era:-1)).join(';');return s}
 function rebuildCities0(){roadPlan();{const sig=rcSig();if(sig===RC_SIG&&!sig.includes('!'))return;RC_SIG=sig}{let s='';for(const n of nations)if(n.alive&&n.era>=5&&n.era<=6)s+=n.id+':'+n.era+':'+n.cities.length+';';if(s!==sootSig){sootSig=s;if(typeof colorDirty!=='undefined')colorDirty=true}}
   for(const m of townFlags)scene.remove(m);townFlags=[];airports=[];spaceports=[];bgrid.clear();FOOT.clear();kitReset(BUILD_KITS);occupied.clear();bare.clear();grassAt.x=1e9;emitters=[];herds=[];cityStreets=[];for(const g of windmills)scene.remove(g);windmills=[];
   const stale=[];
   for(const n of nations){if(!n.alive)continue;const e=n.era,gold=n.golden>year,lvl=Math.floor(Math.min(TOWN_MAX,cityLevel(n)+(gold?1.5:0))*2)/2;
-    n.cities.forEach((c,ci)=>{const key=cityKey(n,c,ci,e,lvl,gold,ci===0),hit=CITYCACHE.get(c);
+    n.cities.forEach((c,ci)=>{const key=cityKey(n,c,ci,e,lvl,gold,ci===0),hit=cacheHit(c,key);
       if(hit&&hit.key===key&&cityModelsSame(hit)){replayCity(hit);return}
       if(!hit){buildOne(n,c,ci,e,gold,lvl,key);return}
       /* stale: rebuild the most out-of-date towns first so none is left showing an old age */
@@ -1363,7 +1370,7 @@ function buildOne(n,c,ci,e,gold,lvl,key){const L0={em:emitters.length,hd:herds.l
   REC={k:{},occ:[],bare:[],bg:[]};FOOTREC=[];const mu0=typeof MDL_USED!=='undefined'?MDL_USED:null,mu={};if(typeof MDL_USED!=='undefined')MDL_USED=mu;try{buildCity(n,c,ci,e,gold,lvl)}finally{if(typeof MDL_USED!=='undefined')MDL_USED=mu0;const Rc=REC;REC=null;Rc.ft=FOOTREC;FOOTREC=null;Rc.mu=mu;Rc.m={};Rc.c={};Rc.s={};
     for(const nm in Rc.k){const a=Rc.k[nm],cnt=a.length/19,m=new Float32Array(cnt*16),cl=new Float32Array(cnt*3);for(let i=0;i<cnt;i++){for(let j=0;j<16;j++)m[i*16+j]=a[i*19+j];cl[i*3]=a[i*19+16];cl[i*3+1]=a[i*19+17];cl[i*3+2]=a[i*19+18]}
       const K=KITS[nm];Rc.m[nm]=m;Rc.c[nm]=cl;Rc.s[nm]=spheresOf(K,m,0,cnt,new Float32Array(cnt*4));if(K.k>=cnt)stageSpheres(K,Rc.s[nm],K.k-cnt,cnt)}delete Rc.k;Rc.bareI=bare.idxs(Rc.bare);delete Rc.bare;
-    Object.assign(Rc,{key,era:e,t:performance.now(),em:emitters.slice(L0.em),hd:herds.slice(L0.hd),cs:cityStreets.slice(L0.cs),ap:airports.slice(L0.ap),sp:spaceports.slice(L0.sp),wm:windmills.slice(L0.wm),tf:townFlags.slice(L0.tf)});CITYCACHE.set(c,Rc)}}
+    Object.assign(Rc,{key,era:e,t:performance.now(),em:emitters.slice(L0.em),hd:herds.slice(L0.hd),cs:cityStreets.slice(L0.cs),ap:airports.slice(L0.ap),sp:spaceports.slice(L0.sp),wm:windmills.slice(L0.wm),tf:townFlags.slice(L0.tf)});cacheKeep(c,Rc)}}
 function buildCity(n,c,ci,e,gold,lvl){{const i0=c.y*W+c.x,cap=ci===0,ox=wx(c.x),oz=wz(c.y);let cx=ox,cz=oz;occupied.add(i0);
       /* the market square stands on dry ground beside a river, never in it: the river runs past it between stone quays */
       if(e>=1&&!isLagoon(n,c,e)){const pr0=(cap?.3:.15)+.05;if(riverNear(cx,cz,pr0)){let best=null;
