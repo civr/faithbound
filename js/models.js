@@ -11,9 +11,10 @@ function partOf(name){const n=(name||'').toLowerCase();
   if(PART_EXTRA&&PART_EXTRA.test(n))return 7;if(/window|glass|interior/.test(n))return 7;if(/^leaves|^rock/.test(n))return 6;if(/shirt|jacket|dress|armor|tank ?top|top/.test(n))return 1;if(/pants|sock/.test(n))return 2;if(/skin/.test(n))return 3;if(/hair/.test(n))return 4;if(/fabric|sail/.test(n))return 5;return 0}
 /* flatten a posed model into one geometry with vertex colours and part tags, in world space */
 const _mv=new THREE.Vector3();
+let FLAT_VCOL=false;
 function flatten(root){const P=[],C=[],T=[];root.updateMatrixWorld(true);
   root.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,pos=g.attributes.position,idx=g.index,mats=Array.isArray(o.material)?o.material:[o.material];
-    const groups=g.groups&&g.groups.length?g.groups:[{start:0,count:idx?idx.count:pos.count,materialIndex:0}],bk=g.attributes._bake;
+    const groups=g.groups&&g.groups.length?g.groups:[{start:0,count:idx?idx.count:pos.count,materialIndex:0}],bk=g.attributes._bake||(FLAT_VCOL?g.attributes.color:null);/* the colours of its painted skin, baked into the model */
     for(const gr of groups){const m=mats[gr.materialIndex||0]||mats[0],col=m&&m.color?m.color:new THREE.Color(1,1,1),part=partOf(m&&m.name);
       for(let k=gr.start;k<gr.start+gr.count;k++){const i=idx?idx.getX(k):k;_mv.fromBufferAttribute(pos,i);
         if(o.isSkinnedMesh)o.boneTransform(i,_mv);_mv.applyMatrix4(o.matrixWorld);P.push(_mv.x,_mv.y,_mv.z);if(bk)C.push(bk.getX(i),bk.getY(i),bk.getZ(i));else C.push(col.r,col.g,col.b);T.push(part)}}});
@@ -54,6 +55,7 @@ const MODEL_DEFS={
   male_casual:{none:1,h:.05,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},male_shirt:{none:1,h:.05,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
   female_casual:{none:1,h:.047,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},female_dress:{none:1,h:.047,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
   knightcharacter:{none:1,h:.052,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
+  dragon:{len:.5,axis:'z',vcol:1,anims:{walk:['Walk',10],idle:['Idle',8],attack:['Attack',8]}},
   viking_boat:{len:.42,axis:'x'},liner:{len:.72,axis:'x'},sail_ship:{len:.52,axis:'x'},boatwsail:{len:.2,axis:'x'},cruiseship:{len:.85,axis:'x'},
   commercial_airplane:{len:.6,axis:'x'},military_airplane:{len:.3,axis:'x'},smallplane:{len:.22,axis:'x'},
   tank:{len:.17,axis:'x'},tank2:{len:.17,axis:'x'},tank3:{len:.17,axis:'x'},
@@ -66,10 +68,11 @@ rw_bison:{len:.07,axis:'z',anims:{walk:['Walk',8],run:['Gallop',6],idle:['Idle',
   fish1:{len:.022,axis:'z',anims:{swim:['Swim',4]}},fish2:{len:.02,axis:'z',anims:{swim:['Swim',4]}},fish3:{len:.02,axis:'z',anims:{swim:['Swim',4]}}};
 /* per-model corrections found by looking at them in the game */
 const MODEL_FIX={wolf:{flip:1},liner:{flip:1},male_casual:{yaw:-Math.PI/2},male_shirt:{yaw:-Math.PI/2},female_casual:{yaw:-Math.PI/2},female_dress:{yaw:-Math.PI/2},knightcharacter:{yaw:-Math.PI/2},tank:{flip:1},tank2:{flip:1},tank3:{flip:1},commercial_airplane:{yaw:Math.PI/2},military_airplane:{yaw:Math.PI/2},smallplane:{yaw:Math.PI/2}};
-const MODEL_CAP={zebra:300,llama:200,wolf:200,dolphin:60,shark:30,whale:20,manta_ray:30,fish1:300,fish2:300,fish3:300,cow:500,horse:300,sheep:600,pig:300,male_casual:500,male_shirt:500,female_casual:500,female_dress:500,knightcharacter:700,tank:300,tank2:300,tank3:300};
+const MODEL_CAP={dragon:6,zebra:300,llama:200,wolf:200,dolphin:60,shark:30,whale:20,manta_ray:30,fish1:300,fish2:300,fish3:300,cow:500,horse:300,sheep:600,pig:300,male_casual:500,male_shirt:500,female_casual:500,female_dress:500,knightcharacter:700,tank:300,tank2:300,tank3:300};
 
 function findClip(anims,want){const w=want.toLowerCase();return anims.find(a=>{const n=a.name.toLowerCase().split('|').pop();return n===w||n.endsWith('_'+w)})||anims.find(a=>a.name.toLowerCase().includes(w))}
-function prepModel(name,gltf){const d=Object.assign({},MODEL_DEFS[name],MODEL_FIX[name]||{});if(d.none)d.axis='none';const root=gltf.scene;root.updateMatrixWorld(true);
+function prepModel(name,gltf){const d=Object.assign({},MODEL_DEFS[name],MODEL_FIX[name]||{});if(d.none)d.axis='none';const root=gltf.scene;root.updateMatrixWorld(true);FLAT_VCOL=!!d.vcol;try{prepModel0(name,gltf,d,root)}finally{FLAT_VCOL=false}}
+function prepModel0(name,gltf,d,root){
   const rest=flatten(root),norm=normalizer(rest,d);MDL.info[name]={d};
   if(d.anims){const mixer=new THREE.AnimationMixer(root);MDL.frames[name]={};
     for(const [key,[clipName,n]] of Object.entries(d.anims)){const clip=findClip(gltf.animations,clipName);if(!clip)continue;const act=mixer.clipAction(clip);act.play();const list=[];
@@ -427,6 +430,7 @@ const lodDist=()=>(settings.power==='saver'?6.5:settings.power==='max'?13:settin
 
 /* ---------- models load as the world needs them: a Stone Age world never downloads cars or space domes ---------- */
 function modelEras(n){
+  if(n==='dragon')return typeof GODW!=='undefined'&&GODW.monsters&&GODW.monsters.some(m=>m.kind==='dragon')?[0,7]:[99,99];/* loaded only once a dragon is about */
   if(/^(rw_|cow|horse|sheep|pig|male_|female_|knight|tree_|bush_|rock_|zebra|llama|wolf|dolphin|shark|whale|manta|fish|deer|stag|fox|donkey)/.test(n))return [0,7];
   if(n==='viking_boat')return [0,3];if(n==='sail_ship'||n==='boatwsail')return [2,5];if(n==='cruiseship')return [6,7];if(/plane/.test(n))return [5,7];if(/^tank/.test(n))return [5,6];
   if(/^(egypt|japan|maya|pantheon)/.test(n))return [1,3];if(n==='torii')return [1,4];if(/^c_/.test(n))return [3,4];if(n==='med_house')return [3,6];if(/^mv_/.test(n))return [3,4];if(/^rts_/.test(n))return [2,4];

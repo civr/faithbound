@@ -38,3 +38,5 @@ Wild animals (added Nov 2026):
 - rw_elephant, rw_giraffe, rw_lion: "Elephant", "Giraffe", "Lion" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), via Poly Pizza; texture colours baked into vertex colours, lion's colours warmed.
 - rw_bison, rw_antelope, rw_moose, rw_ibex: Quaternius "Bull" and "Deer" (Ultimate Animated Animals, CC0), recoloured.
 - rw_boar: Quaternius "Pig" (Farm Animals Animated, CC0), recoloured.
+
+- dragon.glb — "Cethiel's Dragon 3D" by Drummyfish and Cethiel, CC0 1.0 (public domain), https://opengameart.org/content/cethiels-dragon-3d. Converted from Collada with its idle, walk and attack animations; the texture's colours baked into vertex colours.

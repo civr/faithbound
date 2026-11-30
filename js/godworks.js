@@ -487,13 +487,19 @@ function monsterMesh(m){const g=new THREE.Group(),dark=stdMat({color:colL(m.kind
   else{box(.12,.05,.05,0,.06,0,dark);box(.05,.045,.04,.08,.075,0,dark);box(.03,.02,.025,.115,.068,0,dark);box(.008,.006,.006,.1,.088,.012,eye);box(.008,.006,.006,.1,.088,-.012,eye);
     for(const s of [-1,1])box(.012,.02,.01,.075,.105,s*.012,dark);const legs=[];for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]])legs.push(box(.014,.05,.014,a*.04,.02,b*.016,dark));g.userData.legs=legs;box(.08,.012,.012,-.09,.07,0,dark).rotation.z=.4}
   g.scale.setScalar(m.kind==='dragon'?1.05:1.3);scene.add(g);return g}
-function monsterFrame(dt,now){for(const m of GODW.monsters){if(!m.g)m.g=monsterMesh(m);m.t+=dt;
+/* the dragon as a real animated model: it flies on beating wings and turns to breathe fire when it is over a town */
+let DRAGON_KITS=null;
+function dragonModel(m,g,x,y,z,dir,now,attack){if(typeof modelOn!=='function'||!modelOn('dragon')){g.visible=true;return}const F=MDL.frames.dragon;if(!F)return;g.visible=false;
+  const list=(attack&&F.attack)||F.walk||F.idle,fi=Math.floor(now/1000*(attack?6:7)+m.t*.1)%list.length,kn=list[(fi+list.length)%list.length];addM(kn,x,y,z,1,dir)}
+function monsterFrame(dt,now){if(typeof MDL!=='undefined'&&MDL.frames&&MDL.frames.dragon){if(!DRAGON_KITS){DRAGON_KITS=[];for(const k in MDL.frames.dragon)DRAGON_KITS.push(...MDL.frames.dragon[k])}for(const kn of DRAGON_KITS)if(KITS[kn])KITS[kn].k=0}
+  try{monsterFrame0(dt,now)}finally{if(DRAGON_KITS&&typeof mcommit==='function')mcommit(DRAGON_KITS)}}
+function monsterFrame0(dt,now){for(const m of GODW.monsters){if(!m.g)m.g=monsterMesh(m);m.t+=dt;
     if(Math.hypot(m.tx-m.x,m.tz-m.z)<.15){const a=rng()*6.28,r=.5+rng()*(m.kind==='dragon'?4:2.5);m.tx=m.hx+Math.cos(a)*r;m.tz=m.hz+Math.sin(a)*r;
       /* now and then it goes for a town */const near=cityNear(tileAt(m.hx,m.hz),m.kind==='dragon'?6:4);if(near&&rng()<.35){m.tx=wx(near.c.x)+(rng()-.5)*.3;m.tz=wz(near.c.y)+(rng()-.5)*.3}}
     const dx=m.tx-m.x,dz=m.tz-m.z,d=Math.hypot(dx,dz)||1,sp=(m.kind==='dragon'?.45:.25)*dt*(speedIdx?1:0);m.x+=dx/d*Math.min(sp,d);m.z+=dz/d*Math.min(sp,d);
     const g=m.g,gy=Math.max(groundY(m.x,m.z),waterY);g.rotation.y=Math.atan2(-dz,dx);
     if(m.kind==='dragon'){g.position.set(m.x,gy+.45+Math.sin(now/600)*.05,m.z);for(const [w,s] of g.userData.wings)w.rotation.x=s*Math.sin(now/180)*.7;
-      const town=cityNear(tileAt(m.x,m.z),.8);if(town&&rng()<dt*4){const fx2=m.x+(rng()-.5)*.25,fz2=m.z+(rng()-.5)*.25,fy=groundY(fx2,fz2);emit('fire',fx2,fy+.02,fz2);emit('smoke',fx2,fy+.08,fz2)}}
+      const town=cityNear(tileAt(m.x,m.z),.8);m.atk=lerp(m.atk||0,town?1:0,Math.min(1,dt*1.5));dragonModel(m,g,m.x,gy+.45-m.atk*.2+Math.sin(now/600)*.05,m.z,Math.atan2(dx,dz),now,m.atk>.5);if(town&&rng()<dt*4){const fx2=m.x+(rng()-.5)*.25,fz2=m.z+(rng()-.5)*.25,fy=groundY(fx2,fz2);emit('fire',fx2,fy+.02,fz2);emit('smoke',fx2,fy+.08,fz2)}}
     else{g.position.set(m.x,gy,m.z);g.userData.legs.forEach((l,k)=>l.rotation.z=Math.sin(now/90+k*1.6)*.5*(sp>0?1:0))}}}
 function routeFrame(R2){for(const r of GODW.routes){const ax=wx(r.a[0]),az=wz(r.a[1]),bx=wx(r.b[0]),bz=wz(r.b[1]),L=Math.hypot(bx-ax,bz-az);if(L<.1)continue;
     for(let s=.3;s<L-.2;s+=.55){const x=lerp(ax,bx,s/L),z=lerp(az,bz,s/L),ex=x-camT.x,ez=z-camT.z;if(ex*ex+ez*ez>R2*3)continue;const y=groundY(x,z);if(y<waterY)continue;add('gwBox',x,y,z,.05,.03,.05,s,0xa8a090);add('gwBox',x,y+.03,z,.035,.025,.035,s+.5,0xb8b0a0);add('gwCone',x,y+.055,z,.025,.03,.025,s,0xc8c0b0)}}}

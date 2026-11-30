@@ -997,6 +997,7 @@ function cityCenter(n,c,cx,cy,cz,e,cap,i0){
     if(ti>=0&&ti<N&&owner[ti]===n.id&&(biome[ti]===4||biome[ti]===8)&&groundY(hx,hz)>waterY+.05)herds.push({x:hx,z:hz,kind:(q=>q<.45?'sheep':q<.78?'cow':q<.9?'pig':'horse')(hash(i0+h*3)),n:3+((hash(i0*17+h)*4)|0),seed:i0*7+h})}}}
 function harbour(c,cx,cz,e,i0,lvl){let d=-1;for(let q=0;q<4;q++){const X=wrapTX(c.x+DX[q]),Y=c.y+DY[q];if(X<0||Y<0||X>=W||Y>=H)continue;if(isWater(Y*W+X)){d=q;break}}c._berths=null;if(d<0)return;
   /* berths alongside the pier, where merchantmen come in and tie up */{const L0=e>=SAIL?.55:.32,rot=Math.atan2(-DY[d],DX[d]);c._berths=[-1,1].map(sd=>[cx+DX[d]*(.45+L0*.3)+DY[d]*.11*sd,cz+DY[d]*(.45+L0*.3)+DX[d]*.11*sd,rot]).filter(b=>{const t=tileAt(b[0],b[1]);return t>=0&&isWater(t)})}
+  if(e>=2)shipyard(c,cx,cz,e,i0,d);
   if((lvl||0)>=5&&bigHarbour(c,cx,cz,e,i0,lvl,d))return;
   const len=e>=SAIL?.55:.32,px=cx+DX[d]*.45,pz=cz+DY[d]*.45,ax=DX[d]?len:.06,az=DY[d]?len:.06;
   add('box',px,waterY-.04,pz,ax,.06,az,0,e>=6?0x9a9a96:0x6b5038);
@@ -1006,6 +1007,49 @@ function harbour(c,cx,cz,e,i0,lvl){let d=-1;for(let q=0;q<4;q++){const X=wrapTX(
     if(e<5)add('awning',bx,waterY+.03,bz,.004,.05,.045,rot+Math.PI/2,0xf0ead8)}
   if(e>=SAIL){const wx_=cx+DX[d]*.25+DY[d]*.2,wz_=cz+DY[d]*.25+DX[d]*.2,wy=groundY(wx_,wz_);add(e>=5?'brick':'plaster',wx_,wy-.02,wz_,.14,.08,.09,DX[d]?Math.PI/2:0,0xffffff);add('tiles',wx_,wy+.06,wz_,.15,.05,.11,DX[d]?Math.PI/2:0,ROOF_SLATE[1])}
   if(e>=5){const kx=px+DX[d]*len*.3+DY[d]*.05,kz=pz+DY[d]*len*.3+DX[d]*.05;add('cyl',kx,waterY,kz,.012,.22,.012,0,0xd8a02a);add('box',kx,waterY+.21,kz,DX[d]?.016:.14,.012,DX[d]?.14:.016,0,0xd8a02a)}}
+/* a shipyard beside the harbour: a slipway running down into the water with a hull on the stocks, its ribs still open at the stern,
+   scaffold posts and a beam over it, and a stack of timber on the shore. From the age of steam the hull is grey steel under a gantry. */
+function shipyard(c,cx,cz,e,i0,d){c._yard=null;const steel=e>=5,big=e>=4?1.3:1,pier=[cx+DX[d]*.45,cz+DY[d]*.45];
+  /* find a bit of shore: dry ground here, open water a short way further out, clear of the pier and of anything built */
+  let best=null;const a0=hash(i0*5.1)*Math.PI*2;
+  for(let k=0;k<32&&!best;k++){const an=a0+k*Math.PI*2/32,ux=Math.cos(an),uz=Math.sin(an);let dry=null;
+    for(let r=.25;r<=1.25;r+=.025){const x=cx+ux*r,z=cz+uz*r,t=tileAt(x,z);if(t<0)break;const g=groundY(x,z);
+      if(!isWater(t)&&g>waterY+.003){dry=r;continue}
+      if(g>waterY-.006)continue;/* the beach, still above the water line */
+      if(dry==null||r-dry>.14)break;if(dry<.42)break;/* not on the market square */
+      const lx=cx+ux*dry,lz=cz+uz*dry,mx=lx+ux*.07*big,mz=lz+uz*.07*big,ex=lx+ux*.2*big,ez=lz+uz*.2*big,te=tileAt(ex,ez);
+      if(te<0||groundY(ex,ez)>waterY-.002)break
+      if(Math.hypot(mx-pier[0],mz-pier[1])<.2)break
+      if(c._berths&&c._berths.some(q=>Math.hypot(q[0]-mx,q[1]-mz)<.22))break;
+      /* the slip runs straight down the beach into the water, not wherever the street happened to be heading */
+      let vx=ux,vz=uz;{const e_=.05,gxx=groundY(lx+e_,lz)-groundY(lx-e_,lz),gzz=groundY(lx,lz+e_)-groundY(lx,lz-e_),m=Math.hypot(gxx,gzz);
+        if(m>.004){const dx=-gxx/m,dz=-gzz/m,qx=lx+dx*.2*big,qz=lz+dz*.2*big;if(groundY(qx,qz)<waterY-.002&&dx*ux+dz*uz>.2){vx=dx;vz=dz}}}
+      const mx2=lx+vx*.07*big,mz2=lz+vz*.07*big,A=Math.atan2(-vz,vx),o={x:mx2,z:mz2,hw:.13*big,hd:.065*big,c:Math.cos(A),s:Math.sin(A)};o.r=Math.hypot(o.hw,o.hd);
+      if(footHits(o))break;best={x:lx,z:lz,ux,uz,A,o};break}}
+  if(!best)return;footAdd(best.o);
+  const {x:X,z:Z,A}=best,C=Math.cos(A),S=Math.sin(A),gy=(lx,lz)=>groundY(X+lx*C+lz*S,Z-lx*S+lz*C),wood=0x6b5038,dark=steel?0x4a4e54:0x5a4632;
+  c._yard=[X,Z];const pf=ROTF;ROTF={x:X,z:Z,c:C,s:S,a:A};
+  const ad=(k,lx,y,lz,...r)=>add(k,X+lx,y,Z+lz,...r),gw=lx=>Math.max(waterY,gy(lx,0));
+  try{const L=.18*big,W2=.042*big,hc=.046*big,rib=steel?0x6a6e74:0x9a7a52,ph=.085*big;
+    /* the slipway: two greased timber ways running from the yard down into the water */
+    for(let lx=-.13*big;lx<=.17*big;lx+=.03*big){const top=Math.max(gy(lx,0),waterY-.012);for(const q of [-.02,.02])ad('box',lx,top-.012,q*big,.032*big,.014,.007,0,steel?0x7a7a76:wood)}
+    /* the hull on the stocks at the water's edge, bow to the sea: the fore half planked, the after half still bare ribs on the keel */
+    const hx=.045*big;ad('boat',hx,gw(hx)+hc*.5+.004,0,L*.62,hc,W2*1.15,0,steel?0x5c6066:0x8a6a44);
+    for(const q of [hx-.02,hx+.03])ad('box',q,gw(q)-.004,0,.012,.012,W2*.7,0,dark);/* the blocks under the keel */
+    ad('box',-.04*big,gw(-.04*big)+.004,0,.13*big,.006,.006,0,rib);/* the keel */
+    for(let k=0;k<5;k++){const lx=(-.008-k*.016)*big,w=W2*(.5-.06*k),h=hc*(.7-.07*k),y=gw(lx)+.004;
+      for(const sd of [-1,1])ad('box',lx,y,w*sd,.003,h,.003,0,rib);
+      ad('box',lx,y,0,.003,.003,w*2,0,rib)}
+    /* scaffold: two frames of poles with a beam across, a ridge beam between them (a steel gantry with a yellow girder from the age of steam) */
+    for(const lx of [-.075*big,.07*big]){for(const sd of [-1,1]){const lz=sd*(W2+.018);ad(steel?'box':'cyl',lx,Math.min(gy(lx,lz),waterY)-.01,lz,.004,ph+.01+Math.max(0,waterY-gy(lx,lz))+Math.max(0,gw(lx)-gy(lx,lz)),.004,0,dark)}
+      ad('box',lx,gw(lx)+ph-.004,0,.005,.005,(W2+.018)*2+.008,0,dark)}
+    {const y=Math.max(gw(-.075*big),gw(.07*big))+ph;ad('box',-.0025*big,y,0,.15*big,.005,.005,0,steel?0xc8a030:dark)}
+    /* a stack of squared timber (steel plate later) and a work shed on the shore behind the slip */
+    const tx=-.15*big,tz=(W2+.04)*(hash(i0*2.3)<.5?1:-1),ty=gy(tx,tz);
+    if(ty>waterY+.003){for(let k=0;k<6;k++){const lz=tz+(k%3-1)*.009,ly=gy(tx,lz)+Math.floor(k/3)*.008;
+        if(steel)ad('box',tx,ly,lz,.07,.004,.026,0,0x7a7e84);else ad('box',tx,ly,lz,.08,.008,.008,0,hash(k+i0)<.5?0x8a6a44:0x7a5a3a)}}
+    const sx=-.16*big,sz=-tz,sy=gy(sx,sz),so={x:X+sx*C+sz*S,z:Z-sx*S+sz*C,hw:.045,hd:.035,c:C,s:S};so.r=Math.hypot(so.hw,so.hd);if(sy>waterY+.003&&!footHits0(so)){footAdd(so);ad(steel?'brick':'timber',sx,sy-.01,sz,.07,.045,.05,0,0xffffff);ad(steel?'tiles':'thatch',sx,sy+.035,sz,.075,.03,.06,0,steel?ROOF_SLATE[1]:0xffffff)}
+  }finally{ROTF=pf}}
 /* ---------- big harbours for big cities ----------
    A growing port builds out along its shore: a stone quay following the waterline, jetties reaching into the sea with
    boats and ships moored alongside, warehouses behind the quay, cranes (wooden treadwheel cranes, later steel ones),
@@ -1443,7 +1487,7 @@ function buildCity(n,c,ci,e,gold,lvl){{const i0=c.y*W+c.x,cap=ci===0,ox=wx(c.x),
         if(tight){WALL_TIGHT=true;try{townWall(n,plan,ox,oz,wR,e,false,i0)}finally{WALL_TIGHT=false}WALLR=wR;innerCity(n,plan,cx,cy,cz,e,cap,i0,wR,KO)}
         else if(ds.length>=(cap?14:18)){ds.sort((a,b)=>a-b);WALLR=ds[Math.floor(ds.length*.8)]+.09;townWall(n,plan,ox,oz,WALLR,e,false,i0)}}
       else if(c.mayor&&c.mayor.b&&c.mayor.b.walls&&e<=4&&!plan.metro&&!lagoon){/* the council paid for walls: they stand even round a small town */const ds=[];for(const sl of slots){if(ds.length>=count)break;ds.push(Math.hypot(sl.x-ox,sl.z-oz))}if(ds.length>3){ds.sort((a,b)=>a-b);WALLR=Math.max(.32,ds[Math.floor(ds.length*.85)]+.09);townWall(n,plan,ox,oz,WALLR,e,false,i0)}}
-      if(e>=1)solid(()=>harbour(c,cx,cz,e,i0,lvl),cx,cz,0,true,undefined,'big');
+      if(e>=1){solid(()=>harbour(c,cx,cz,e,i0,lvl),cx,cz,0,true,undefined,'big');if(c._yard)KO.push([c._yard[0],c._yard[1],.15])}
       c._canals=[];
       /* a walled city keeps its own layout inside the wall (see townLanes and packInside); the plan's plots fill only the ground outside the gates */
       for(const sl of slots){if(placed>=count)break;k++;MCTX.w=sl.metro?sl.w:.12;
