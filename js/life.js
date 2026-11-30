@@ -435,3 +435,29 @@ function drawRaids(R2){if(!RAIDS.length||camDist>=16)return;const now=performanc
       addR('pStick',x-rx*.008+fx*.004,gy+.026,z-rz*.008+fz*.004,.0012,.022,.0012,w.dir,-.6+sw,0,0x5a3e28);addR('pPack',x-rx*.008+fx*.014,gy+.012+sw*.004,z-rz*.008+fz*.014,.0015,.007,.006,w.dir,0,0,0xa8b0b8)}}}
 {const _da3=drawArmyFolk;drawArmyFolk=function(R2){_da3.apply(this,arguments);try{drawRaids(R2)}catch(e){console.warn('raids',e)}}}
 {const _ul3=updateLiving;updateLiving=function(dt,k,now){const r=_ul3.apply(this,arguments);try{updateRaids(dt*(k>0?1:0))}catch(e){RAIDS=[]}return r}}
+
+/* ---------- the prophet, his followers and your avatar as real people ----------
+   Up close they walk like everyone else in the world (the people models), the prophet in a long pale robe with a staff and a small halo,
+   four followers in plain homespun behind him, your avatar in a glowing golden robe. Further out, where people are not drawn, the simple
+   shapes with the column of light stay, so they can still be found from afar. */
+function holyFolk(seed,kind){const r=mulberry32(seed),w={seed,t:0,ph:r()*6,moving:false,wait:0,act:'idle',x:0,z:0,dir:0,era:3,kid:false,pack:0,tool:false};
+  if(kind==='prophet'){w.fem=true;w.dress=0xf2ece0;w.long=true;w.top=0xf2ece0;w.bot=0xf2ece0;w.skin=0xc89a78;w.hair=0xdcd8d0;w.hat='hood';w.hatCol=0xe8e2d4}
+  else if(kind==='avatar'){w.fem=true;w.dress=0xf6d98a;w.long=true;w.top=0xf6d98a;w.bot=0xf6d98a;w.skin=0xf4e0c4;w.hair=0xf8e8b0;w.hat=null}
+  else{const fem=r()<.5;w.fem=fem;w.top=[0x7a6a52,0x5e5446,0x8a7a62,0x6a5a44][(r()*4)|0];w.dress=fem?w.top:0;w.long=fem;w.bot=0x4a4034;w.skin=SKIN[(r()*SKIN.length)|0];w.hair=FHAIR[(r()*FHAIR.length)|0];w.hat=r()<.5?'hood':null;w.hatCol=w.top}
+  return w}
+function holyStep(w,x,z,dir,now){const mv=Math.hypot(x-w.x,z-w.z)>1e-4;w.x=x;w.z=z;w.dir=dir;w.moving=mv;w.act=mv?'walk':'idle';if(mv)w.ph=now*9+w.seed%7;w.t=now;drawFolk(w)}
+function drawHolyFolk(R2){const near=FOLKMODE(),now=performance.now()/1000;
+  for(const p of (typeof prophets!=='undefined'?prophets:[])){const g=p.g,K=g.children,ex=p.x-camT.x,ez=p.z-camT.z,show=near&&ex*ex+ez*ez<R2;
+    /* the simple figure only from afar: body, head, staff and the cone followers */
+    [0,1,2].forEach(i=>{if(K[i])K[i].visible=!show});(g.userData.fol||[]).forEach(f=>f.visible=!show);g.scale.setScalar(show?1:1.5);if(K[3])K[3].position.y=show?.054:.082;if(K[4]){K[4].scale.set(show?.3:1,1,show?.3:1)}/* up close only a thin thread of light above him */
+    if(!show)continue;const w=p._w||(p._w=holyFolk(p.tile*7+11,'prophet')),dir=g.rotation.y;w.x??=p.x;w.z??=p.z;holyStep(w,p.x,p.z,dir,now);
+    const gy=groundY(p.x,p.z),rx=Math.cos(dir),rz=-Math.sin(dir),fx=Math.sin(dir),fz=Math.cos(dir);addR('pStick',p.x+rx*.011+fx*.004,gy+.03,p.z+rz*.011+fz*.004,.0012,.058,.0012,dir,-.05,0,0x6a4a2e);
+    if(!p._f)p._f=[0,1,2,3].map(i=>holyFolk(p.tile*13+i*101,'follower'));
+    p._f.forEach((f,i)=>{const lat=Math.sin(i*2.1)*.035,back=-.05-i*.03,x=p.x+rx*lat+fx*back,z=p.z+rz*lat+fz*back;if(f.x==null||f.x===0){f.x=x;f.z=z}holyStep(f,x,z,dir,now)})}
+  for(const gk in (typeof avatars!=='undefined'?avatars:{})){const a=avatars[gk],m=avatarMeshes[gk];if(!m)continue;const ex=a.x-camT.x,ez=a.z-camT.z,show=near&&ex*ex+ez*ez<R2,K=m.children;
+    if(K[0])K[0].visible=!show;if(K[1])K[1].visible=!show;if(m.userData.ring)m.userData.ring.position.y=show?.058:.165;if(!show)continue;
+    const w=a._w||(a._w=holyFolk(+gk*31+5,'avatar'));w.x??=a.x;w.z??=a.z;holyStep(w,a.x,a.z,m.rotation.y,now)}}
+{const _dh=drawArmyFolk;drawArmyFolk=function(R2){_dh.apply(this,arguments);try{drawHolyFolk(R2)}catch(e){console.warn('holy folk',e)}}}
+/* your avatar is always in the world: it appears at the capital of the greatest nation that worships you (also after loading a game) */
+{const _ay=avatarYear;avatarYear=function(){try{if(typeof myGod==='function'&&!(typeof coopGuest==='function'&&coopGuest())){const g=myGod();if(!avatars[g]){let best=null;for(const n of nations)if(n.alive&&n.cities.length&&n.faith>=0&&godOf(n.faith)===g&&(!best||n.pop>best.pop))best=n;
+    if(best){const c=best.cities[0];moveAvatar(g,c.y*W+c.x);const a=avatars[g],P=c._poi&&c._poi.plaza;if(P){a.tx=P[0]+.05;a.tz=P[1]+.05}a.x=a.tx;a.z=a.tz}/* on the market square */}}}catch(e){}return _ay.apply(this,arguments)}}

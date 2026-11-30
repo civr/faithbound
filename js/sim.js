@@ -42,14 +42,22 @@ let worldSeed=0,bordersDirty=true,eruptions=[];
 let rivers=[],river=null;
 function genRivers(){river=new Uint8Array(N);rivers=[];
   const want=Math.round(({tiny:6,small:9,medium:13,large:18}[sizeKey]||Math.max(4,Math.round(13*W*H/15552)))*(worldOpts.rivers??1)),src=[];
-  for(let q=0;q<4000&&src.length<want*4;q++){const i=(rng()*N)|0;if(h[i]>sea+.16&&h[i]<sea+.42&&baseMoist[i]>.38)src.push(i)}
+  /* where water really runs: every tile's way to the sea along the lowest ground (a priority flood from the coast inward). A river follows that
+     way down from its spring, so it winds round mountains and crosses a ridge only at its lowest saddle, never over the top of a range */
+  const down=new Int32Array(N).fill(-1),lev=new Float32Array(N).fill(1e9),heap=[],push=(i,k)=>{heap.push([k,i]);let c=heap.length-1;while(c){const p=(c-1)>>1;if(heap[p][0]<=heap[c][0])break;[heap[p],heap[c]]=[heap[c],heap[p]];c=p}},
+    pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let c=0;for(;;){const l=2*c+1,r=l+1;let m=c;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===c)break;[heap[m],heap[c]]=[heap[c],heap[m]];c=m}}return top};
+  for(let i=0;i<N;i++)if(h[i]<sea){lev[i]=h[i];push(i,h[i])}
+  while(heap.length){const [k,i]=pop();if(k>lev[i])continue;const x=i%W,y=(i/W)|0;
+    for(let d=0;d<4;d++){const X=wrapTX(x+DX[d]),Y=y+DY[d];if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(h[j]<sea)continue;
+      /* a whisker of noise on flat ground lets the water meander instead of running ruler-straight */
+      const L=Math.max(h[j],lev[i])+rng()*.0015;if(L<lev[j]){lev[j]=L;down[j]=i;push(j,L)}}}
+  const mtn=i=>h[i]>sea+.255;/* the mountains themselves (biome 11 and up from .26) */
+  for(let q=0;q<4000&&src.length<want*4;q++){const i=(rng()*N)|0;if(h[i]>sea+.12&&h[i]<sea+.25&&baseMoist[i]>.36&&down[i]>=0)src.push(i)/* springs in the foothills and uplands below the mountains */}
   const used=[];
   for(const s of src){if(rivers.length>=want)break;const sx=s%W,sy=(s/W)|0;if(used.some(u=>Math.hypot(u%W-sx,((u/W)|0)-sy)<7))continue;
-    const dist=new Float32Array(N).fill(1e9),prev=new Int32Array(N).fill(-1),open=[s];dist[s]=0;let end=-1,it=0;
-    while(open.length&&it++<6000){let bi=0;for(let q=1;q<open.length;q++)if(dist[open[q]]<dist[open[bi]])bi=q;const i=open[bi];open[bi]=open[open.length-1];open.pop();
-      if(h[i]<sea||(river[i]&&i!==s)){end=i;break}const x=i%W,y=(i/W)|0;
-      for(let d=0;d<4;d++){const X=wrapTX(x+DX[d]),Y=y+DY[d];if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;const c=dist[i]+1+Math.max(0,h[j]-h[i])*80+h[j]*3;if(c<dist[j]){if(dist[j]>=1e9)open.push(j);dist[j]=c;prev[j]=i}}}
-    if(end<0)continue;const path=[];for(let k=end;k!==-1;k=prev[k])path.push(k);path.reverse();if(path.length<6)continue;
+    const path=[s];let t=s,bad=false;for(let it=0;it<N;it++){const nx=down[t];if(nx<0)break;if(mtn(nx)){bad=true;break}path.push(nx);t=nx;if(h[nx]<sea||river[nx])break}
+    if(bad||!(h[t]<sea||river[t]))continue;const end=t;
+    if(path.length<6)continue;
     let cur=h[path[0]];const tiles=[];
     path.forEach((t,k)=>{const last=k===path.length-1;if(!last||h[t]>=sea){h[t]=Math.max(sea+(last?-.01:.004),Math.min(h[t],cur-.0025)-.006);cur=h[t];
         for(let d=0;d<4;d++){const X=wrapTX(t%W+DX[d]),Y=((t/W)|0)+DY[d];if(X<0||Y<0||X>=W||Y>=H)continue;const j=Y*W+X;if(!river[j]&&h[j]>h[t])h[j]=Math.max(h[t]+.004,h[j]-.008);baseMoist[j]=Math.min(1,baseMoist[j]+.12)}}
@@ -448,6 +456,11 @@ function waterBody(){const key=terrVer+'|'+occupied.size+'|'+W;if(WBODY&&WBODYK=
   for(let i=0;i<N;i++){if(WBODY[i]>=0||!isWater(i)||occupied.has(i))continue;let h=0,t=0;q[t++]=i;WBODY[i]=id;
     while(h<t){const j=q[h++],x=j%W,y=(j/W)|0;for(let d=0;d<4;d++){const X=wrapTX(x+DX[d]),Y=y+DY[d];if(X<0||Y<0||X>=W||Y>=H)continue;const k=Y*W+X;if(WBODY[k]>=0||!isWater(k)||occupied.has(k))continue;WBODY[k]=id;q[t++]=k}}id++}
   return WBODY}
+/* where a ship ties up at a town: beside its pier if it has one, otherwise in the water by its nearest shore, lying along it */
+function berthsOf(c){if(c._berths&&c._berths.length)return c._berths;if(c._bf&&c._bfV===terrVer)return c._bf;c._bfV=terrVer;c._bf=null;const cw=coastWater(c);if(!cw.length)return null;
+  const cx=wx(c.x),cz=wz(c.y);let best=null,bd=1e9;for(const j of cw){const x=wx(j%W),z=wz((j/W)|0),d=Math.hypot(x-cx,z-cz);if(d<bd){bd=d;best=[x,z]}}
+  const dx=(cx-best[0])/(bd||1),dz=(cz-best[1])/(bd||1),bx=best[0]+dx*.28,bz=best[1]+dz*.28,t=tileAt(bx,bz);if(t<0||!isWater(t))return null;
+  return c._bf=[[bx,bz,Math.atan2(-dx,-dz)]]}
 function merchantTick(n){if(n.era<2||!n.cities.length)return;const ports=n.cities.filter(c=>coastWater(c).length);if(!ports.length)return;
   let mine=0,all=0;for(const s of ships){if(s.kind!=='trade'||s.sink)continue;all++;if(s.owner===n.id)mine++}
   /* every harbour has a ship or two of its own coming and going; the cap on all the world's merchantmen only trims the big trading nations */
@@ -492,7 +505,7 @@ function arrive(s){
   if(s.kind==='explore'){exploreArrive(n,X,Y);return}
   if(s.kind==='trade'&&!s.homeward&&s.path&&s.path.length>1){/* she lies at the quay a while, then sails home */const at=s.path[s.path.length-1],hs=new Set();for(const t of n.cities)for(const j of coastWater(t))if(j!==at)hs.add(j);
     const res=hs.size?seaPath([at],(x,y)=>hs.has(y*W+x)?y*W+x:-1):null;
-    if(res&&res.path.length>1&&ships.length<400){const r={owner:n.id,kind:'trade',foe:s.foe,era:n.era,path:res.path,wp:shipRoute(res.path),seg:0,target:res.target,x:s.x,z:s.z,sink:0,g:makeShip(n.era,'trade',n.color,ensureFlag(n)),foamT:0,homeward:true,hold:7+rng()*9};
+    if(res&&res.path.length>1&&ships.length<400){const r={owner:n.id,kind:'trade',foe:s.foe,era:n.era,path:res.path,wp:shipRoute(res.path),seg:0,target:res.target,x:s.x,z:s.z,sink:0,g:makeShip(n.era,'trade',n.color,ensureFlag(n)),foamT:0,homeward:true,hold:s._docked?0:7+rng()*9};
       r.g.position.copy(s.g.position);r.g.rotation.y=s.g.rotation.y;ships.push(r)}}
   if(s.kind==='trade'&&s.homeward)return;
   if(s.kind==='trade'){const B=nations[s.foe];if(B&&B.alive&&n.trade.includes(B.id)){n.tech+=TECHCOST[n.era]*.04;B.tech+=TECHCOST[B.era]*.04;if(n.sick&&rng()<.3)infect(B,n.sick,n);if(rng()<.15&&(important(n)||important(B)))log(`Merchants of ${n.name} reached ${B.name} with full holds.`,'life')}return}
@@ -546,9 +559,21 @@ function updateShips(dy,dt,now){
     if(s.head!=null){const turn=Math.atan2(Math.sin(s.head-s.g.rotation.y),Math.cos(s.head-s.g.rotation.y));s.g.rotation.y+=turn*Math.min(1,dt*3);s.lean=lerp(s.lean||0,clamp(turn*.25,-.12,.12),Math.min(1,dt*3))}
     {/* ride the same swell the sea shader draws, so hulls neither sink into the waves nor float above them */const T=waterU.uTime.value,wa=s.x*1.7+T*1.1,wb=s.z*1.4+T*1.35,deep=clamp((waterY-groundY(s.x,s.z))*2,0,1);
       if(ROUND&&Math.abs(s.x)>W/2){const sh=W*Math.sign(s.x);s.x-=sh;if(s.wp)s.wp=s.wp.map(p=>[p[0]-sh,p[1]])}s.g.position.set(nearX(s.x,camT.x),seaY(s.x,s.z)+(s.era>=7?.06:0)-(s.sub?.03:0),s.z);const sf=typeof stormAt==='function'?stormAt(s.x,s.z):0,rk=1+sf*(s.era>=6?2:5);/* tossed about in a storm */s.g.rotation.x=Math.cos(wa)*.05*deep*rk+(s.lean||0)+sf*Math.sin(T*2.9+s.x*3.3)*.06*deep;s.g.rotation.z=-Math.sin(wb)*.04*deep*rk}
-    if(dy>0){s.foamT+=dt;if(s.foamT>.12){s.foamT=0;const a=s.g.rotation.y;emit('foam',s.x-Math.cos(a)*.2,waterY+.01,s.z+Math.sin(a)*.2,0,0)}
+    if(dy>0&&!(s.dock&&s.dock.moored)){s.foamT+=dt;if(s.foamT>.12){s.foamT=0;const a=s.g.rotation.y;emit('foam',s.x-Math.cos(a)*.2,waterY+.01,s.z+Math.sin(a)*.2,0,0)}
       if(s.era===5&&rng()<dt*3)emit('dark',s.x,waterY+.2,s.z)}
     if(s.kind!=='ghost')s.g.visible=Math.hypot(s.x-camT.x,s.z-camT.z)<Math.max(6,camDist*1.8+2);/* far out of sight: not drawn */
+    if(s.seg>=WP.length-1&&!s.dock&&s.kind==='trade'&&!s.fight){/* into port: she leaves the sea lane, comes in to a berth by the pier and ties up */
+      const home=!!s.homeward,N_=nations[home?s.owner:s.foe],D=N_&&N_.alive?N_:nations[s.owner];let bb=null,bd=2.2;
+      if(D)for(const c of D.cities){const BL=berthsOf(c);if(!BL)continue;for(const b of BL){const d=Math.hypot(b[0]-s.x,b[1]-s.z);if(d<bd){let ok=true;for(let q=1;q<6&&ok;q++){const t=tileAt(lerp(s.x,b[0],q/6),lerp(s.z,b[1],q/6));if(t<0||!isWater(t))ok=false}if(ok){bd=d;bb=b}}}}
+      if(bb){/* side by side along the quay when others are already in */const taken=ships.filter(q=>q.dock&&q.dock.b===bb).length,off=taken?Math.ceil(taken/2)*(taken%2?1:-1)*.2:0;
+        let x=bb[0]+Math.cos(bb[2])*off,z=bb[1]-Math.sin(bb[2])*off;const t=tileAt(x,z);if(t<0||!isWater(t)){x=bb[0];z=bb[1]}s.dock={x,z,rot:bb[2],b:bb,moored:false,t:0}}}
+    if(s.dock){const D=s.dock;if(!D.moored){const ddx=D.x-s.x,ddz=D.z-s.z,d=Math.hypot(ddx,ddz),st=Math.min(d,SHIPSPEED[s.era]*dt*SHIP_PACE*.5);if(d>.01){s.x+=ddx/d*st;s.z+=ddz/d*st;s.head=Math.atan2(-ddz,ddx)}
+        if(d<.03){D.moored=true;D.t=s.homeward?25+rng()*20:7+rng()*8;s.head=D.rot}}
+      else{s.head=D.rot;D.t-=dt;D.age=(D.age||0)+dt;
+        if(D.t<=0){if(!s.homeward){s._docked=true;arrive(s);disposeShip(s);ships.splice(k,1)}
+          /* home again: she stays at the quay until no one is looking, then is laid up */
+          else if(Math.hypot(s.x-camT.x,s.z-camT.z)>camDist*1.3+1.2||D.age>120){disposeShip(s);ships.splice(k,1)}}}
+      continue}
     if(s.seg>=WP.length-1){arrive(s);disposeShip(s);ships.splice(k,1)}}
   if(dy<=0)return;
   /* naval war: warships hunt enemy ships they sight, close in, trade broadsides until one sinks */

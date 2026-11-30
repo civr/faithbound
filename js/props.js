@@ -84,6 +84,14 @@ ${float?`if(band>.5){vec2 ip=instanceMatrix[3].xz;float h0=flH(ip),hx=flH(ip+vec
   mvPosition.y+=h0+((hx-h0)*rel.x+(hz-h0)*rel.y)/.06*.7;}`:''}}
 #endif
 mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`)};m.customProgramCacheKey=()=>'tide'+(float?'f':'')+m.uuid;m.needsUpdate=true}
+/* a ship rides the live sea: its height is the swell worked out on the computer (seaY), and the waves of the live ocean, which only the graphics
+   card knows, are added here in the shader at the ship's own position, so it sits on the water the player sees instead of under a crest or over a trough */
+function shipFloatHook(m){const prev=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){if(prev)prev.call(this,sh,r);floatBind();Object.assign(sh.uniforms,FLOATU);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform sampler2D uFlD,uFlO0,uFlO1;uniform vec2 uFlM;uniform float uFlOn,uFlE;uniform vec4 uFlL;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+  if(uFlOn>.5){vec2 ip=modelMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
+    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(modelMatrix[1].xyz),1e-4);}`)};
+  m.customProgramCacheKey=()=>'shipfloat'+(prev?m.uuid:'');m.needsUpdate=true}
 /* the depth map and the live sea: bound when a floating material is compiled, kept current each frame */
 const FLOATD={tex:null,ver:-1};
 function floatBind(){if(typeof waterU!=='undefined')FLOATU.uFlT=waterU.uTime;
@@ -987,7 +995,8 @@ function cityCenter(n,c,cx,cy,cz,e,cap,i0){
   if(e>=4&&e<=5)for(let k=0;k<6;k++){const a=k/6*6.283+.3,lx=cx+Math.cos(a)*(r+.02),lz=cz+Math.sin(a)*(r+.02);add('cyl',lx,cy,lz,.004,.075,.004,0,0x2e2e2e);add('lamp',lx,cy+.072,lz,.012,.014,.012)}
   if(e>=1&&e<=5&&herds.length<120){for(let h=0;h<1+(hash(i0*5)<.5?1:0);h++){const a=hash(i0*11+h)*6.283,d=.55+hash(i0*13+h)*.4,hx=cx+Math.cos(a)*d,hz=cz+Math.sin(a)*d,ti=Math.floor(hz+H/2)*W+Math.floor(hx+W/2);
     if(ti>=0&&ti<N&&owner[ti]===n.id&&(biome[ti]===4||biome[ti]===8)&&groundY(hx,hz)>waterY+.05)herds.push({x:hx,z:hz,kind:(q=>q<.45?'sheep':q<.78?'cow':q<.9?'pig':'horse')(hash(i0+h*3)),n:3+((hash(i0*17+h)*4)|0),seed:i0*7+h})}}}
-function harbour(c,cx,cz,e,i0,lvl){let d=-1;for(let q=0;q<4;q++){const X=wrapTX(c.x+DX[q]),Y=c.y+DY[q];if(X<0||Y<0||X>=W||Y>=H)continue;if(isWater(Y*W+X)){d=q;break}}if(d<0)return;
+function harbour(c,cx,cz,e,i0,lvl){let d=-1;for(let q=0;q<4;q++){const X=wrapTX(c.x+DX[q]),Y=c.y+DY[q];if(X<0||Y<0||X>=W||Y>=H)continue;if(isWater(Y*W+X)){d=q;break}}c._berths=null;if(d<0)return;
+  /* berths alongside the pier, where merchantmen come in and tie up */{const L0=e>=SAIL?.55:.32,rot=Math.atan2(-DY[d],DX[d]);c._berths=[-1,1].map(sd=>[cx+DX[d]*(.45+L0*.3)+DY[d]*.11*sd,cz+DY[d]*(.45+L0*.3)+DX[d]*.11*sd,rot]).filter(b=>{const t=tileAt(b[0],b[1]);return t>=0&&isWater(t)})}
   if((lvl||0)>=5&&bigHarbour(c,cx,cz,e,i0,lvl,d))return;
   const len=e>=SAIL?.55:.32,px=cx+DX[d]*.45,pz=cz+DY[d]*.45,ax=DX[d]?len:.06,az=DY[d]?len:.06;
   add('box',px,waterY-.04,pz,ax,.06,az,0,e>=6?0x9a9a96:0x6b5038);
@@ -1675,6 +1684,11 @@ function brooks(){const out=[],src=[];for(let i=0;i<N;i++){if(isWater(i)||river[
 function riverNear(x,z,r){const R=riverSegs(),t=tileAt(x,z);if(t<0)return false;const X=t%W,Y=(t/W)|0;
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const XD=wrapTX(X+dx);if(XD<0||XD>=W||Y+dy<0||Y+dy>=H)continue;const L=R.get((Y+dy)*W+XD);if(!L)continue;
     for(const g of L){const ex=g[2]-g[0],ez=g[3]-g[1],l2=ex*ex+ez*ez||1e-9,u=clamp(((x-g[0])*ex+(z-g[1])*ez)/l2,0,1),d=Math.hypot(x-g[0]-ex*u,z-g[1]-ez*u);if(d<g[4]+r)return true}}return false}
+/* is this spot in or on the bank of a river or brook? A quick look at the tiles first, so the open land costs nothing */
+let RIVMASK=null,RIVMASKK=null;
+function inRiver(x,z,r){const R=riverSegs();if(RIVMASKK!==R||!RIVMASK||RIVMASK.length!==N){RIVMASKK=R;RIVMASK=new Uint8Array(N);
+    for(const i of R.keys()){const X=i%W,Y=(i/W)|0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const XX=wrapTX(X+dx),YY=Y+dy;if(XX>=0&&YY>=0&&XX<W&&YY<H)RIVMASK[YY*W+XX]=1}}}
+  const t=tileAt(x,z);return t>=0&&RIVMASK[t]===1&&riverNear(x,z,r??.09)}
 /* the drawn rivers and brooks as line segments [x0,z0,x1,z1,half width,water height], filed under the tiles they touch, for the bridges */
 let RSEG=null,RSEGK='';
 function riverSegs(){const key=terrVer+'|'+rivers.length;if(RSEG&&RSEGK===key)return RSEG;RSEG=new Map();RSEGK=key;
@@ -1838,7 +1852,7 @@ function rebuildTrees0(){const RLOOK=typeof isRealLook==='function'&&isRealLook(
     /* the kind of country: dark woods, taiga, birch, dry woodland, steppe, heath, badlands and the rest */
     const EK=typeof ecoOf==='function'?ecoOf(i):null,ET=EK&&EK.t;if(ET){if(ET.type)type=ET.type;if(ET.nk!=null)n=Math.round(n*ET.nk)}
     if(EK&&EK.cover&&!(owner[i]>=0&&nations[owner[i]].era>=4))for(const C of EK.cover){const cn=Math.round(C.n*dens*CVK+hash(i*2.9)*.6);
-      for(let t=0;t<cn;t++){const x=x0+.06+hash(i*5.3+t*1.7)*.88,z=z0+.06+hash(i*8.9+t*2.3)*.88,y=groundY(x,z);if(y<waterY+.03)continue;if(ROADPLAN.res.has(bk(x,z)))continue;
+      for(let t=0;t<cn;t++){const x=x0+.06+hash(i*5.3+t*1.7)*.88,z=z0+.06+hash(i*8.9+t*2.3)*.88,y=groundY(x,z);if(y<waterY+.03||inRiver(x,z))continue;if(ROADPLAN.res.has(bk(x,z)))continue;
         const hv=hash(i*3.3+t*5.1),cc=C.cols[(hv*C.cols.length)|0];
         if(C.kit==='tuft')add('tuft',x,y-.004,z,.02*C.s,(.03+hv*.02)*C.s,.02*C.s,hv*6,cc);
         else if(C.kit==='reed')add('reed',x,y-.003,z,.008,.045+hv*.04,.008,0,cc);
@@ -1849,7 +1863,7 @@ function rebuildTrees0(){const RLOOK=typeof isRealLook==='function'&&isRealLook(
     if(owner[i]>=0&&nations[owner[i]].era>=3&&type!=='rock')n=Math.round(n*.45);
     /* felled forest: stumps and log piles at first, then saplings growing into young woodland */
     let grow=1;if((b===5||b===6)&&typeof forestGrowth==='function'){grow=forestGrowth(i);if(grow<1){const age=typeof CUTY!=='undefined'&&CUTY?year-CUTY[i]:99;
-      if(grow<.45){const ns=Math.round((LK.pixel?4:6)*(1-grow*1.6));for(let t=0;t<ns;t++){const x=x0+.08+hash(i*3.1+t)*.84,z=z0+.08+hash(i*7.7+t)*.84,y=groundY(x,z);if(y<waterY+.04)continue;
+      if(grow<.45){const ns=Math.round((LK.pixel?4:6)*(1-grow*1.6));for(let t=0;t<ns;t++){const x=x0+.08+hash(i*3.1+t)*.84,z=z0+.08+hash(i*7.7+t)*.84,y=groundY(x,z);if(y<waterY+.04||inRiver(x,z))continue;
           const r=.03+hash(i*2.3+t)*.02;add('stump',x,y-.008,z,r,.03+hash(i+t*4)*.02,r,0,hash(i*5+t)<.5?0x7a5a38:0x8a6a44)}
         for(let t=0;t<5;t++){const x=x0+.1+hash(i*4.1+t*3)*.8,z=z0+.1+hash(i*8.3+t)*.8,y=groundY(x,z);if(y>waterY+.04)add('tuft',x,y-.004,z,.018,.024+hash(i+t)*.012,.018,hash(i*t),0x6a8a3a)}}
       if(age<8&&hash(i*6.7)<.25){/* a stack of logs waiting for the cart */const x=x0+.3+hash(i*1.9)*.4,z=z0+.3+hash(i*9.1)*.4,y=groundY(x,z),ro=hash(i*3.3)*3.14;
@@ -1860,7 +1874,7 @@ function rebuildTrees0(){const RLOOK=typeof isRealLook==='function'&&isRealLook(
     const clump=RLOOK&&type!=='rock'&&type!=='mount',fi=FI?FI[i]:0,copse=b===4&&n>=6;
     /* deep forest and copses are thick with trees; forest edges a little fuller than the plain count, since clumping thins them */
     if(clump)n=Math.round(n*(fi>.8?1.7:copse?1.5:1.3));
-    for(let t=0;t<n;t++){const x=x0+.08+hash(i*3.1+t)*.84,z=z0+.08+hash(i*7.7+t)*.84,y=groundY(x,z);if(y<waterY+.05)continue;if(ROADPLAN.res.has(bk(x,z))||roadBare.has(bk(x,z)))continue;
+    for(let t=0;t<n;t++){const x=x0+.08+hash(i*3.1+t)*.84,z=z0+.08+hash(i*7.7+t)*.84,y=groundY(x,z);if(y<waterY+.05||inRiver(x,z))continue;if(ROADPLAN.res.has(bk(x,z))||roadBare.has(bk(x,z)))continue;
       let sk=1;if(clump){const cl=groveN(x*2.4+31.7,z*2.4-12.3)*.65+groveN(x*7.1-5.3,z*7.1+8.9)*.35;
         /* closed forest: only a rare glade; at the edge and on open land, clumps with gaps between */
         const keep=fi>.8?1-.85*(1-smooth(.12,.22,cl)):copse?.85+.15*smooth(.2,.4,cl):Math.min(1,smooth(.3,.62,cl)*1.2+fi*.55);
@@ -1884,7 +1898,7 @@ function rebuildTrees0(){const RLOOK=typeof isRealLook==='function'&&isRealLook(
   if(TREC)TREC.t=-1;
   /* the painted countryside: pale stones and pebbles along the river banks */
   if(LK.pixel&&river)for(let i=0;i<N;i++){if(!river[i]||isWater(i)||occupied.has(i))continue;const x0=i%W-W/2,z0=((i/W)|0)-H/2;
-    for(let t=0;t<4;t++){const hv=hash(i*9.13+t*3.7);if(hv<.35)continue;const x=x0+.1+hash(i*2.9+t)*.8,z=z0+.1+hash(i*6.7+t*1.3)*.8,y=groundY(x,z);if(y<waterY+.01)continue;
+    for(let t=0;t<4;t++){const hv=hash(i*9.13+t*3.7);if(hv<.35)continue;const x=x0+.1+hash(i*2.9+t)*.8,z=z0+.1+hash(i*6.7+t*1.3)*.8,y=groundY(x,z);if(y<waterY+.01||inRiver(x,z,.04))continue;
       const sz=.02+hv*.03;add(natKit('rock',hv),x,y-.008,z,sz,sz*.6,sz*.8,hv*6,hv<.6?0x9a958a:0xb0aa9c)}}
   /* hedgerows along field edges and orchards near villages */
   if(dens>.4)for(const i of fieldTiles){const X=i%W,Y=(i/W)|0;for(let d=0;d<4;d++){const nx=wrapTX(X+DX[d]),ny=Y+DY[d];if(nx<0||ny<0||nx>=W||ny>=H)continue;const j=ny*W+nx;if(fieldTiles.has(j)||hash(i*7+d)<.5)continue;

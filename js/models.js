@@ -272,7 +272,7 @@ function warshipGeo(){if(WARSHIP_GEO)return WARSHIP_GEO;const g=MDL.geo.liner.cl
   for(let i=0;i<C.count;i++){const l=.3*C.getX(i)+.59*C.getY(i)+.11*C.getZ(i),k=.45+.9*Math.min(1,l*1.6);C.setXYZ(i,.085*k,.09*k,.1*k)}C.needsUpdate=true;return WARSHIP_GEO=g}
 function shipGeoVariant(name,sail){const key=name+'|'+sail;if(SHIP_GEO_CACHE[key])return SHIP_GEO_CACHE[key];const g=MDL.geo[name].clone(),C=g.attributes.color,T=g.attributes.aPart,c=new THREE.Color(sail).convertSRGBToLinear();
   if(sail!=null)for(let i=0;i<T.count;i++)if(T.getX(i)>4.5)C.setXYZ(i,c.r,c.g,c.b);C.needsUpdate=true;return SHIP_GEO_CACHE[key]=g}
-const SHIP_MODEL_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});
+const SHIP_MODEL_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});if(typeof shipFloatHook==='function')shipFloatHook(SHIP_MODEL_MAT);
 function modelShip(era,kind,color,nflag){let name=shipModelFor(era,kind);if(!name||(name!=='warship'&&!modelOn(name)))return null;const war=name==='warship';if(war)name='liner';
   const g=new THREE.Group(),mats=[];g.userData.mats=mats;const pir=kind==='pirate';
   const sail=pir?0x1a1a1a:kind==='viking'?0xa8322a:kind==='war'?(()=>{const a=new THREE.Color(0xf2ead8),b=new THREE.Color(color);return a.lerp(b,.3).getHex()})():null;
@@ -337,8 +337,11 @@ function updateSeaLife(dt,k,now){if(!modelOn('dolphin'))return;seaT-=dt;
       else if(s.kind==='shark')y=seaNow()-.026;else if(s.kind==='manta_ray')y=seaNow()-.022+Math.sin(T+m.ph)*.004;else y=seaNow()-.008;
       addM(kn,x,y,z,1,ry+(s.kind[0]==='f'?Math.sin(T*2+m.ph)*.4:0),null,null,null,null,tilt);WILD_USED.add(kn)}}}
 document.addEventListener('DOMContentLoaded',()=>{if(typeof updateLiving!=='function')return;const _ul=updateLiving;updateLiving=function(dt,k,now){if(settings.models!==false)for(const nm of WILD_ONLY){const F=MDL.frames[nm];if(F)for(const key in F)for(const kn of F[key])if(KITS[kn])KITS[kn].k=0}
+  /* every animal frame drawn last time is cleared too, whatever animal it was (the bison, antelope, moose, ibex and boar were missed, so each
+     moving one left a growing trail of copies of itself across the land) */
+  const prev=WILD_USED;for(const kn of prev)if(KITS[kn])KITS[kn].k=0;
   WILD_USED=new Set();const r=_ul.apply(this,arguments);try{trainStations(dt,k)}catch(e){}try{updateSeaLife(dt,k,now);drawTraffic(now,k)}catch(e){console.warn('sea',e)}
-  mcommit([...WILD_USED]);return r}});
+  for(const kn of prev)WILD_USED.add(kn);mcommit([...WILD_USED]);for(const kn of prev)if(KITS[kn]&&!KITS[kn].k)WILD_USED.delete(kn);return r}});
 {const _um=updateModern;updateModern=function(){const r=_um.apply(this,arguments);for(const nm of VEH_KITS){const K=KITS[nm];kitUp(K,K.k)}return r}}
 
 /* ---------- caravans: pack donkeys in the old ages, a donkey pulling a covered cart later ---------- */
