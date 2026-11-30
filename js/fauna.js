@@ -111,8 +111,23 @@ function huntTick(){if(!GAME||GAME.length!==N)gameInit(null);
 /* ---------- the hunt, near the camera: a few hunters walk out from a town to a herd; the herd bolts and one animal is taken ---------- */
 const HUNTS=[];let huntT=0;
 const HUNT_GEAR=['spear','spear','bow','bow','bow','musket','rifle','rifle'];
-function updateHunts(dt,now){if(!dt)return;huntT-=dt;
-  if(huntT<=0&&HUNTS.length<3){huntT=2;for(const hd of wildHerds){if(hd.hunted||!hd.m.length||(FAUNA[hd.kind]&&FAUNA[hd.kind].pred)||hd.kind==='sheep'||hd.kind==='cattle')continue;
+/* up close the hunters are people like everyone else (the people models), dressed for their age: hides and furs among the first tribes,
+   greens and browns later, dark coats with the gun; each carries a spear, a bow or a gun. Further out the simple shapes stay. */
+let HUNT_SHOW=[];
+function hunterFolk(seed,era){const r=mulberry32(seed),w={seed,t:0,ph:r()*6,moving:false,wait:0,act:'walk',x:0,z:0,dir:0,era,kid:false,pack:0,tool:false,fem:false,long:false,hat:null};
+  const pk=a=>a[(r()*a.length)|0];w.skin=pk(SKIN);w.hair=pk(FHAIR);
+  if(era<=1){w.top=pk([0x6a4a30,0x5a4028,0x7a5a3a,0x4e3a28]);w.bot=pk([0x3e2e20,0x4a3424,0x54402c]);w.hat=null}
+  else if(era<=4){w.top=pk([0x5a6a3a,0x6a5a3a,0x4a5a34,0x7a6a4a]);w.bot=pk([0x4a4034,0x5a4a36]);w.hat=null}
+  else{w.top=pk([0x5a5040,0x3a4434,0x6a5a44]);w.bot=0x3a342c}
+  return w}
+function drawHunters(){const now=performance.now()/1000;for(const h of HUNT_SHOW){const w=h.w;w.x=h.x;w.z=h.z;w.dir=h.dir;w.moving=true;w.ph=now*9+(w.seed%7);w.t=now;drawFolk(w);
+  const gy=groundY(h.x,h.z),d=h.dir,rx=Math.cos(d),rz=-Math.sin(d),fx=Math.sin(d),fz=Math.cos(d),X=h.x+rx*.011+fx*.004,Z=h.z+rz*.011+fz*.004;
+  if(h.g==='spear'){addR('pStick',X,gy+.056,Z,.001,.058,.001,d,-.15,0,0x6a5038);addR('pStick',X+fx*.008,gy+.062,Z+fz*.008,.0018,.007,.0018,d,-.15,0,0x8a8a86)}
+  else if(h.g==='bow'){addR('pStick',X,gy+.05,Z,.0012,.04,.0012,d,0,.12,0x4a2e18);addR('pPack',h.x-fx*.006,gy+.034,h.z-fz*.006,.0035,.011,.0035,d,.3,0,0x3e2814)}
+  else addR('pStick',X-fx*.004,gy+.055,Z-fz*.004,.0014,.034,.0014,d,.55,0,0x2a2622)}}
+{const _dh=drawArmyFolk;drawArmyFolk=function(R2){_dh.apply(this,arguments);try{drawHunters()}catch(e){console.warn('hunters',e)}}}
+function updateHunts(dt,now){HUNT_SHOW.length=0;if(!dt)return;huntT-=dt;
+  if(huntT<=0&&HUNTS.length<3){huntT=2;for(const hd of wildHerds){if(hd.hunted||!hd.m.length||(FAUNA[hd.kind]&&FAUNA[hd.kind].pred)||['sheep','cattle','cow','pig','donkey','llama'].includes(hd.kind))continue;
       let best=null,bd=2.2;for(const n of nations){if(!n.alive||n.era>5)continue;for(const c of n.cities){const d=Math.hypot(wx(c.x)-hd.x,wz(c.y)-hd.z);if(d<bd){bd=d;best={n,c}}}}
       if(!best||rng()>.5)continue;hd.hunted=1;const sx=wx(best.c.x)+(hd.x-wx(best.c.x))/bd*.35,sz=wz(best.c.y)+(hd.z-wz(best.c.y))/bd*.35,men=[];
       for(let q=0;q<2+((rng()*2)|0);q++)men.push({dx:(rng()-.5)*.08,dz:(rng()-.5)*.08,ph:rng()*6});HUNTS.push({x:sx,z:sz,hx:sx,hz:sz,hd,men,phase:0,t:0,era:best.n.era,col:parseInt(best.n.color.slice(1),16)});break}}
@@ -125,7 +140,9 @@ function updateHunts(dt,now){if(!dt)return;huntT-=dt;
     if(H_.phase===1&&d<.06){HUNTS.splice(q,1);continue}
     /* the hunters: a body, a head and their weapon; on the way home two of them carry the kill */
     const a=Math.atan2(dx,dz),c=Math.cos(a),s=Math.sin(a);
+    const near=FOLKMODE()&&(H_.x-camT.x)**2+(H_.z-camT.z)**2<(camDist*1.2+1.5)**2;
     for(const mn of H_.men){const x=H_.x+mn.dx,z=H_.z+mn.dz,y=groundY(x,z),st=Math.sin(now/110+mn.ph);if(typeof seenTile==='function'&&!seenTile(tileAt(x,z)))continue;
+      if(near){HUNT_SHOW.push({x,z,dir:a,g:HUNT_GEAR[H_.era]||'spear',w:mn.w||(mn.w=hunterFolk(((mn.ph*1e5)|0)+q*977,H_.era))});continue}
       addR('fLeg',x,y+.032,z,.008,.032,.008,a,st*.15,0,H_.era>=5?0x5a5040:0x8a6a48);addR('fBody',x,y+.042,z,.016,.024,.012,a,0,0,H_.era>=5?0x6a6050:0xa07850);addR('fHead',x,y+.06,z,.01,.01,.01,a,0,0,0xd8a880);
       const g=HUNT_GEAR[H_.era]||'spear';if(g==='spear')addR('fPart',x+c*.008,y+.05,z-s*.008,.0016,.0016,.06,a,-.3,0,0x6a5038);else if(g==='bow')addR('fPart',x+c*.009,y+.045,z-s*.009,.002,.034,.006,a,0,.2,0x5a3a20);else addR('fPart',x+c*.008,y+.048,z-s*.008,.0018,.0018,.04,a,-.5,0,0x2a2622)}
     if(H_.phase===1&&H_.carry){const F=FAUNA[H_.carry],B=BEAST[H_.carry],x=H_.x,z=H_.z,y=groundY(x,z);const L_=F?F.body[0]*.7:B?B[1]*.8:.025;addR('fBody',x,y+.052,z,L_*.45,L_*.35,L_,a,0,1.57,F?F.col:B?B[0]:0x8a5a34)}}

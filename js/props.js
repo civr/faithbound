@@ -373,7 +373,7 @@ function townQuays(ox,oz,R,inside,e){const S=riverSegs(),seen=new Set(),col=e>=3
         add('stone',x,g[5]-.02,z,l+.006,top-g[5]+.02,.013,rot,col)}}}}
 /* a frame that turns everything built inside it round a pivot: the castle or palace is turned so its gate looks onto the square */
 let ROTF=null;
-function add(name,x,y,z,sx,sy,sz,rot,hex,tilt){if(ROTF){const dx=x-ROTF.x,dz=z-ROTF.z;x=ROTF.x+dx*ROTF.c+dz*ROTF.s;z=ROTF.z-dx*ROTF.s+dz*ROTF.c;rot=(rot||0)+ROTF.a}const K=KITS[name];if(K.k>=K.cap&&!kitGrow(K,K.k+1))return;if(SJ)sjTouch(name,K);if(CAPT)CAPT.push(x,z,sx,sz,rot||0);
+function add(name,x,y,z,sx,sy,sz,rot,hex,tilt){if(ROTF){const dx=x-ROTF.x,dz=z-ROTF.z;x=ROTF.x+dx*ROTF.c+dz*ROTF.s;z=ROTF.z-dx*ROTF.s+dz*ROTF.c;rot=(rot||0)+ROTF.a}const K=KITS[name];if(K.k>=K.cap&&!kitGrow(K,K.k+1))return;if(SJ)sjTouch(name,K);if(CAPT&&name!=='worn')CAPT.push(x,z,sx,sz,rot||0);/* worn ground is not part of a building's footprint */
   dummy.position.set(x,y,z);dummy.rotation.set(tilt||0,rot||0,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();
   K.mesh.setMatrixAt(K.k,dummy.matrix);K.mesh.setColorAt(K.k,tmpC.set(hex==null?0xffffff:hex).convertSRGBToLinear());K.k++;
   if(REC){const r=REC.k[name]||(REC.k[name]=[]);const m=dummy.matrix.elements;for(let i=0;i<16;i++)r.push(m[i]);r.push(tmpC.r,tmpC.g,tmpC.b)}
@@ -2122,7 +2122,7 @@ function updateWalkers(dt,yrs){
     if(!n||!n.alive||!n.cities.length){walkers.splice(k,1);if(n)n._walk--;continue}
     if(w.era!==n.era&&!w.sol)dressFolk(w,n);
     w.t+=dtw;
-    if(w.wait>0){w.wait-=dtw;if(w.wait<=0){
+    if(w.wait>0){w.moving=false;w.wait-=dtw;if(w.wait<=0){
         const wasSol=w.sol;w.sol=n.wars.size>0&&n.front&&n.front.length>0&&rng()<.45;if(w.sol)soldierKit(w,n);else if(wasSol)dressFolk(w,n);
         const c=n.cities.includes(w.ci)?w.ci:n.cities[(rng()*n.cities.length)|0];w.ci=c;
         if(w.sol){const f=n.front[(rng()*n.front.length)|0];w.tx=wx(f%W)+(rng()-.5)*.6;w.tz=wz((f/W)|0)+(rng()-.5)*.6;w.act='march'}
@@ -2134,6 +2134,8 @@ function updateWalkers(dt,yrs){
           if(night&&rng()<.75){const p=cityPoint(c,[w.x,w.z]);w.tx=p[0];w.tz=p[1];w.act='home'}
           else if(fp){w.tx=fp[0];w.tz=fp[1];w.act='farm'}else{const p=cityPoint(c,[w.x,w.z],n.festival>0);w.tx=p[0];w.tz=p[1];w.act=rng()<.5?'chat':'idle'}}}
       continue}
+    /* nobody walks on the spot: someone who has got no nearer their goal for a few seconds gives it up and stands a moment, then picks another */
+    {const key=w.tx*7.3+w.tz;const d0=Math.hypot(w.tx-w.x,w.tz-w.z);if(w._tg!==key){w._tg=key;w._bd=d0;w._st=0}else if(d0<w._bd-.008){w._bd=d0;w._st=0}else if((w._st=(w._st||0)+dtw)>3){w._st=0;w._tg=null;w.tx=w.x;w.tz=w.z;w.workT=0;w.moving=false;w.wait=.4+rng()*1.2;continue}}
     const dx=w.tx-w.x,dz=w.tz-w.z,d=Math.hypot(dx,dz),spd=(w.sol?.15:w.kid?.14:.11)*(.85+Math.min(3,yrs/dtw||1)*.15),sp=spd*dtw;
     if(d<.012){if(w.workT){w.wait=w.workT;w.workT=0;w.moving=false;if(w.face!=null)w.dir=w.face;continue}w.wait=w.act==='home'?8+rng()*10:w.act==='farm'?3+rng()*4:w.sol?.6+rng()*1.6:w.act==='chat'?1+rng()*2.2:.3+rng()*1.4;w.moving=false;
       if(w.sol&&n.wars.size&&rng()<.45){const gy=groundY(w.x,w.z),fx=w.x+Math.sin(w.dir)*.02,fz=w.z+Math.cos(w.dir)*.02;
@@ -2145,8 +2147,8 @@ function updateWalkers(dt,yrs){
     if(inBuilding(nx,nz)&&!inBuilding(w.x,w.z)){let ok=false;const a0=Math.atan2(dz,dx),st=Math.min(sp,d);
       for(const da of [.7,-.7,1.4,-1.4,2.1,-2.1]){const ax=w.x+Math.cos(a0+da)*st,az=w.z+Math.sin(a0+da)*st;if(!inBuilding(ax,az)&&groundY(ax,az)>=waterY+.01){nx=ax;nz=az;ok=true;break}}
       if(!ok){if(d<.09&&(w.act==='home'||inBuilding(w.tx,w.tz))){w.x=w.tx;w.z=w.tz;w.moving=false;w.wait=w.act==='home'?6+rng()*8:.5;continue}
-        const c2=w.ci&&n.cities.includes(w.ci)?w.ci:n.cities[0];const p2=c2?cityPoint(c2,[w.x,w.z]):null;if(p2&&!inBuilding(p2[0],p2[1])){w.tx=p2[0];w.tz=p2[1]}else{w.tx=w.x;w.tz=w.z;w.wait=.3+rng()*.5}continue}}
-    if(groundY(nx,nz)<waterY+.01){w.wait=.3;w.tx=w.x;w.tz=w.z;continue}
+        const c2=w.ci&&n.cities.includes(w.ci)?w.ci:n.cities[0];const p2=c2?cityPoint(c2,[w.x,w.z]):null;w.moving=false;if(p2&&!inBuilding(p2[0],p2[1])&&Math.hypot(p2[0]-w.tx,p2[1]-w.tz)>.03){w.tx=p2[0];w.tz=p2[1]}else{w.tx=w.x;w.tz=w.z}w.wait=.3+rng()*.6;continue}}
+    if(groundY(nx,nz)<waterY+.01){w.wait=.3;w.tx=w.x;w.tz=w.z;w.moving=false;continue}
     w.x=nx;w.z=nz;w.moving=true;const td=Math.atan2(dx,dz);let dd=td-w.dir;dd=Math.atan2(Math.sin(dd),Math.cos(dd));w.dir+=dd*Math.min(1,dtw*10);w.ph+=Math.min(sp,d)*(w.kid?620:480)}
   if(typeof MODEL_KITS==='function'&&updateWalkers.v!==MDL_VER){updateWalkers.v=MDL_VER;updateWalkers.pk=MODEL_KITS().filter(n=>/^m_(male|female|knight)/.test(n))}kitReset(FIG_KITS);if(updateWalkers.pk)kitReset(updateWalkers.pk);
   if(camDist<16)updateGondolas(dt,(camDist*1.2+1.5)**2);
