@@ -97,7 +97,7 @@ function greatTick(n){n.greats=(n.greats||[]).filter(g=>g.until>year);n.gpTech=n
 /* ---------- tradeTrains on the trade roads ---------- */
 kit('lcart',unitBox(),MAT.plain,3000,false);kit('wheel',unitCyl(8),MAT.plain,3000,false);kit('beast',unitBox(),MAT.plain,4000,false);kit('fboat',unitBox(),MAT.plain,600,false);
 /* fishing boats: a proper wooden hull, and on some a mast with a sail */
-const FBOAT_MAT=stdMat({vertexColors:true,roughness:.85,side:THREE.DoubleSide});tideHook(FBOAT_MAT);
+const FBOAT_MAT=stdMat({vertexColors:true,roughness:.85,side:THREE.DoubleSide});instFloatHook(FBOAT_MAT);/* the boats sit on the computed swell (seaY); the live waves are added on the graphics card */
 kit('fbHull',boatHullGeo(true),FBOAT_MAT,400,false);kit('fbSail',boatSailGeo(),FBOAT_MAT,300,false);
 const LIFE_KITS=['lcart','wheel','beast','fboat','fbHull','fbSail'];
 let tradeTrains=[],tradeTrainT=0;
@@ -161,7 +161,7 @@ function fishFleet(n,c,dt,now){if(!seaNear(c).length)return;const G=fbGrounds(c)
     const by=(B.by=seaY(B.x,B.z)+.006+Math.sin(now/500+B.ph*6)*.0015),roll=Math.sin(now/700+B.ph*6)*(B.mv?.03:.05),R=-B.hd;
     if(type==='canoe'){add('fbHull',B.x,by-.001,B.z,.075,.018,.022,R,0x7a5434,roll)}
     else if(type==='row'){add('fbHull',B.x,by,B.z,.09,.024,.034,R,[0xffffff,0xf2e6d6,0xdfe8f2,0xf0dcd0][B.b%4],roll);if(n.era>=2&&B.b%2&&B.st!=='home')add('fbSail',B.x,by,B.z,.08,.026,.08,R,0xf2ead8,roll)}
-    else if(type==='sail'){if(fishBoatModel())addM('m_boatwsail',B.x,by-.012,B.z,.5,R,null,null,null,null,roll);else{add('fbHull',B.x,by,B.z,.1,.026,.036,R,[0xffffff,0xf2e6d6,0xdfe8f2][B.b%3],roll);add('fbSail',B.x,by,B.z,.1,.034,.1,R,0xffffff,roll)}}
+    else if(type==='sail'){if(fishBoatModel()){ADDM_FLOAT=true;try{addM('m_boatwsail',B.x,by-.012,B.z,.5,R,null,null,null,null,roll)}finally{ADDM_FLOAT=false}}/* rides the live waves */else{add('fbHull',B.x,by,B.z,.1,.026,.036,R,[0xffffff,0xf2e6d6,0xdfe8f2][B.b%3],roll);add('fbSail',B.x,by,B.z,.1,.034,.1,R,0xffffff,roll)}}
     else{const col=[0x2a4a6a,0x8a2a22,0x2a5a3a,0x3a3a42][B.b%4],ca=Math.cos(B.hd),sa=Math.sin(B.hd);add('fbHull',B.x,by,B.z,.12,.03,.044,R,col,roll);
       /* the wheelhouse aft, the deck forward free for the crew */
       add('beast',B.x-ca*.034,by+.02,B.z-sa*.034,.03,.026,.026,R,0xf0ece4);add('beast',B.x-ca*.034,by+.035,B.z-sa*.034,.034,.005,.03,R,col)}
@@ -277,7 +277,7 @@ function drawBoatCrews(R2){if(camDist>=14||settings.people===false)return;const 
         const hauler=fishing&&q===(nCrew-1);
         if(sit){w.act=hauler?'haul':B.mv?(type==='canoe'?'paddle':type==='row'&&q===0?'row':'chat'):'chat';w.dir=hauler?fwd+Math.PI/2:w.act==='row'?fwd+Math.PI:fwd}
         else{w.act=hauler?'farm':'chat';w.dir=hauler?fwd+Math.PI/2:fwd}
-        drawFolk(w)});
+        ADDM_FLOAT=true;try{drawFolk(w)}finally{ADDM_FLOAT=false}});
       /* paddle or oars while under way */
       if(B.mv&&type==='canoe'){const s=Math.sin(now*4+B.ph*9),side=s>0?1:-1,px=B.x-sa*.012*side,pz=B.z+ca*.012*side;segR([px,y+.02,pz],[px-ca*.02*s,bs-.002,pz-sa*.02*s],.0008,0x6a4a2a)}
       if(B.mv&&type==='row'){const s=Math.sin(now*3+B.ph*9);for(const side of [-1,1]){const px=B.x+ca*.004-sa*.016*side,pz=B.z+sa*.004+ca*.016*side;segR([px,y+.012,pz],[px-sa*.045*side+ca*.018*s,bs-.001+Math.max(0,s)*.008,pz+ca*.045*side+sa*.018*s],.0007,0x7a5a3a)}}
@@ -352,7 +352,8 @@ function drawTractor(x,y,z,d,e,now){const fx=Math.sin(d),fz=Math.cos(d),rx=Math.
 {const _da2=drawArmyFolk;drawArmyFolk=function(R2){_da2.apply(this,arguments);try{drawFarmhands(R2)}catch(e){console.warn('farmhands',e)}}}
 {const _ul2=updateLiving;updateLiving=function(dt,k,now){const r=_ul2.apply(this,arguments);try{updateFarmhands(dt*(k>0?1:0))}catch(e){console.warn('farmhands',e);farmhands=[]}return r}}
 /* the small sailing boat model, once it has loaded, for the fishing boats */
-function fishBoatModel(){if(typeof modelOn!=='function'||!modelOn('boatwsail'))return false;if(!KITS.m_boatwsail){mkit('m_boatwsail',MDL.geo.boatwsail.clone(),300,true);tideHook(MODEL_MAT);LIFE_KITS.push('m_boatwsail')}return true}
+function fishBoatModel(){if(typeof modelOn!=='function'||!modelOn('boatwsail'))return false;if(!KITS.m_boatwsail){mkit('m_boatwsail',MDL.geo.boatwsail.clone(),300,true);tideHook(MODEL_MAT);
+    LIFE_KITS.push('m_boatwsail')}return true}
 
 /* ---------- Viking raids ----------
    In the early ages a hardy seafaring people of the cold north takes to the sea. Their longships sail for rich

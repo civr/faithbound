@@ -34,8 +34,16 @@ function toGeo(P,f){const g=new THREE.BufferGeometry();g.setAttribute('position'
 function partMat(){const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,metalness:0});
   m.onBeforeCompile=sh=>{sh.vertexShader='attribute float aPart;\n#ifdef USE_INSTANCING\nattribute vec3 iTop;attribute vec3 iBot;attribute vec3 iSkin;attribute vec3 iHair;\n#endif\n'+sh.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
     #ifdef USE_INSTANCING
-    if(aPart>.5&&aPart<1.5)vColor.xyz=iTop;else if(aPart>1.5&&aPart<2.5)vColor.xyz=iBot;else if(aPart>2.5&&aPart<3.5){vColor.xyz=abs(iSkin);/* old-time dress: long sleeves and hose instead of bare arms and legs */if(iSkin.x<0.){if(position.y<.021)vColor.xyz=iBot;else if(position.y<.036)vColor.xyz=iTop;}}else if(aPart>3.5&&aPart<4.5)vColor.xyz=iHair;else if(aPart>4.5)vColor.xyz=iTop;
-    #endif`)};m.customProgramCacheKey=()=>'partmat';return m}
+    if(aPart>.5&&aPart<1.5)vColor.xyz=iTop;else if(aPart>1.5&&aPart<2.5)vColor.xyz=iBot;else if(aPart>2.5&&aPart<3.5){vColor.xyz=abs(iSkin);/* old-time dress: long sleeves and hose instead of bare arms and legs */if(iSkin.x<0.){if(position.y<.021)vColor.xyz=iBot;else if(position.y<.036)vColor.xyz=iTop;}}else if(aPart>3.5&&aPart<4.5)vColor.xyz=iHair.x>4.?vec3(iHair.x-8.,iHair.yz):iHair;else if(aPart>4.5)vColor.xyz=iTop;
+    #endif`);
+    /* a boat's crew rides the live waves with their boat (see instFloatHook), so they stay in it */
+    if(typeof floatBind==='function'){floatBind();Object.assign(sh.uniforms,FLOATU);
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform sampler2D uFlD,uFlO0,uFlO1;uniform vec2 uFlM;uniform float uFlOn,uFlE;uniform vec4 uFlL;')
+        .replace('#include <begin_vertex>',`#include <begin_vertex>
+    #ifdef USE_INSTANCING
+    if(iHair.x>4.&&uFlOn>.5){vec2 ip=instanceMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
+      float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
+    #endif`)}};m.customProgramCacheKey=()=>'partmat';return m}
 const MODEL_MAT=partMat();
 /* an instanced kit that also carries per-instance part colours */
 function mkit(name,geo,max,shadow){for(const a of ['iTop','iBot','iSkin','iHair'])geo.setAttribute(a,new THREE.InstancedBufferAttribute(new Float32Array(max*3).fill(1),3));kit(name,geo,MODEL_MAT,max,shadow);KITS[name].m=true}
@@ -44,7 +52,10 @@ function addM(name,x,y,z,s,ry,top,bot,skin,hair,tilt){const K=KITS[name];if(!K||
   K.mesh.setMatrixAt(K.k,_md.matrix);const g=K.mesh.geometry,i=K.k*3;
   for(const [a,h] of [['iTop',top],['iBot',bot],['iSkin',skin],['iHair',hair]]){if(h==null)continue;_mc.set(h).convertSRGBToLinear();const A=g.attributes[a].array;A[i]=_mc.r;A[i+1]=_mc.g;A[i+2]=_mc.b}
   if(g.attributes.iSkin){const A=g.attributes.iSkin.array;A[i]=ADDM_OLD?-Math.max(Math.abs(A[i]),1e-3):Math.abs(A[i])}
+  /* someone aboard a boat rides the live waves with it: flagged by lifting the hair colour past 4 (the shader takes it back off) */
+  if(g.attributes.iHair){const A=g.attributes.iHair.array;if(ADDM_FLOAT){if(A[i]<4)A[i]+=8}else if(A[i]>4)A[i]-=8}
   K.k++}
+let ADDM_FLOAT=false;
 let ADDM_OLD=false;/* set while drawing people of the old days: the shader dresses them in sleeves and hose */
 function mcommit(names){for(const n of names){const K=KITS[n];if(!K)continue;K.mesh.count=K.k;const c=Math.max(1,K.k),IM=K.mesh.instanceMatrix;IM.needsUpdate=true;IM.updateRange.offset=0;IM.updateRange.count=c*16;for(const a of ['iTop','iBot','iSkin','iHair']){const A=K.mesh.geometry.attributes[a];A.needsUpdate=true;A.updateRange.offset=0;A.updateRange.count=c*A.itemSize}}}
 

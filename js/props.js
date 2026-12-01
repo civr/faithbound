@@ -92,6 +92,15 @@ function shipFloatHook(m){const prev=m.onBeforeCompile;m.onBeforeCompile=functio
   if(uFlOn>.5){vec2 ip=modelMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
     float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(modelMatrix[1].xyz),1e-4);}`)};
   m.customProgramCacheKey=()=>'shipfloat'+(prev?m.uuid:'');m.needsUpdate=true}
+/* the same for many small boats drawn as copies (fishing boats): the live waves are added at each copy's own position */
+function instFloatHook(m){const prev=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){if(prev)prev.call(this,sh,r);floatBind();Object.assign(sh.uniforms,FLOATU);
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform sampler2D uFlD,uFlO0,uFlO1;uniform vec2 uFlM;uniform float uFlOn,uFlE;uniform vec4 uFlL;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+#ifdef USE_INSTANCING
+  if(uFlOn>.5){vec2 ip=instanceMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
+    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
+#endif`)};
+  m.customProgramCacheKey=()=>'instfloat'+m.uuid;m.needsUpdate=true}
 /* the depth map and the live sea: bound when a floating material is compiled, kept current each frame */
 const FLOATD={tex:null,ver:-1};
 function floatBind(){if(typeof waterU!=='undefined')FLOATU.uFlT=waterU.uTime;
@@ -927,11 +936,29 @@ function dwelling(n,x,y,z,rot,e,hk,k,core){core=core||0;
     {const ox=hash(hk*91)<.5?-1:1;if(h3<.28)for(let q=0;q<2;q++)P('adobeCyl',x,y-.002,z,rot,ox*.075,.04+q*.02,0,.011,.016,.011,q?0x8a5a3a:0xa86a44);
       else if(h3<.5)for(let q=0;q<3;q++)P('tlog',x,y+.006+(q>1?.011:0),z,rot+Math.PI/2,ox*.08+(q===1?.012:q===2?.006:0),.02,0,.045,.011,.011,0x6b5038);
       else if(h3<.62)P('box',x,y-.004,z,rot,ox*.075,.03,0,.04,.006,.03,HIDE[(h2*4)|0])}/* a pot or two, firewood, or a hide pegged out to dry */
-    if(cu==='nordic'){add('timber',x,y-.02,z,.1,.035,.065,rot,0x8a7a62);P('hipThatch',x,y+.012,z,rot,0,0,0,.13,.045,.09,0x6a8a48);return}/* turf-roofed hut */
-    if(cu==='mideast'){P('thatch',x,y-.012,z,rot,0,0,0,.13,.045,.095,0x7a6450);P('box',x,y-.012,z,rot,0,.044,0,.12,.016,.004,0x5a4636);for(const sd of [-1,1])P('cyl',x,y-.01,z,rot,sd*.055,0,0,.003,.05,.003,0x6a5236);return}/* goat-hair tent */
-    if(cu==='med'){add('adobeCyl',x,y-.02,z,.075,.042,.075,0,0xe8e2d4);add('coneTile',x,y+.02,z,.082,.06,.082,0,0x9a948a);return}/* drystone trullo */
-    if(cu==='east'){add('cyl',x,y-.03,z,.1,.03,.1,0,0x6a5a48);add('coneThatch',x,y-.004,z,.15,.085,.15,0,0xc8b888);return}/* pit house */
-    if(cu==='meso'){add('adobe',x,y-.02,z,.08,.035,.06,rot,0xc8b490);P('hipThatch',x,y+.012,z,rot,0,0,0,.11,.065,.09,0xb8a870);return}/* palm-thatched hut */
+    /* each land has its own few kinds of home, mixed through a camp */
+    if(cu==='nordic'){const TURF=[0x6a8a48,0x5e7e42,0x748e50];
+      if(h2<.4){add('timber',x,y-.02,z,.1,.035,.065,rot,0x8a7a62);P('hipThatch',x,y+.012,z,rot,0,0,0,.13,.045,.09,TURF[(h3*3)|0]);return}/* turf-roofed hut */
+      if(h2<.65){add('timber',x,y-.02,z,.17,.038,.075,rot,0x7a6a52);P('hipThatch',x,y+.016,z,rot,0,0,0,.2,.05,.1,TURF[(h3*3)|0]);P('box',x,y-.01,z,rot,.086,0,0,.006,.026,.02,0x2a2018);return}/* a longhouse */
+      if(h2<.85){add('adobeCyl',x,y-.025,z,.075,.035,.075,0,0x8a867c);add('coneThatch',x,y+.008,z,.1,.06,.1,rot,TURF[(h3*3)|0]);dz(.07,y-.012,.024);return}/* a round hut of stone under turf */
+      add('parasol',x,y-.01,z,.09,.1,.09,rot,HIDE[(h3*4)|0]);for(let q=0;q<3;q++){const a=q*2.09+rot;add('cyl',x+Math.cos(a)*.004,y+.075,z+Math.sin(a)*.004,.0025,.04,.0025,0,0x5a4632)}return}/* a summer tent of hides */
+    if(cu==='mideast'){
+      if(h2<.45){P('thatch',x,y-.012,z,rot,0,0,0,.13,.045,.095,0x7a6450);P('box',x,y-.012,z,rot,0,.044,0,.12,.016,.004,0x5a4636);for(const sd of [-1,1])P('cyl',x,y-.01,z,rot,sd*.055,0,0,.003,.05,.003,0x6a5236);return}/* goat-hair tent */
+      if(h2<.75){add('adobeCyl',x,y-.02,z,.07,.045,.07,0,0xc8a878);add('cyl',x,y+.024,z,.074,.006,.074,0,0x9a7a58);dz(.068,y-.01,.03);return}/* a round house of mud brick, flat-roofed */
+      add('cyl',x,y-.02,z,.07,.03,.07,0,0xb8a070);add('coneThatch',x,y+.008,z,.095,.07,.095,rot,0xd8c8a0);dz(.068,y-.012,.024);return}/* a reed hut by the water */
+    if(cu==='med'){
+      if(h2<.4){add('adobeCyl',x,y-.02,z,.075,.042,.075,0,0xe8e2d4);add('coneTile',x,y+.02,z,.082,.06,.082,0,0x9a948a);dz(.074,y-.01,.03);return}/* drystone trullo */
+      if(h2<.75){add('adobeCyl',x,y-.02,z,.08,.04,.08,0,0xa8a296);add('coneThatch',x,y+.018,z,.11,.07,.11,rot,0xc8b080);dz(.078,y-.01,.03);return}/* a round stone hut under thatch */
+      add('stone',x,y-.02,z,.12,.04,.075,rot,0xb0a898);P('thatch',x,y+.016,z,rot,0,0,0,.135,.045,.09,0xc0a878);P('box',x,y-.01,z,rot,0,.038,0,.022,.028,.006,0x2a2018);return}/* a small stone house with a thatched ridge */
+    if(cu==='east'){
+      if(h2<.4){add('cyl',x,y-.03,z,.1,.03,.1,0,0x6a5a48);add('coneThatch',x,y-.004,z,.15,.085,.15,0,0xc8b888);dz(.09,y-.02,.02);return}/* pit house */
+      if(h2<.7){for(const a of [-1,1])for(const b of [-1,1])P('cyl',x,y-.01,z,rot,a*.04,b*.03,0,.004,.05,.004,0x5a4632);/* a house raised on posts, a ladder up to it */
+        P('timber',x,y+.036,z,rot,0,0,0,.1,.03,.075,0x8a7a60);P('hipThatch',x,y+.064,z,rot,0,0,0,.125,.045,.095,0xb8a878);P('box',x,y-.005,z,rot,0,.055,0,.012,.045,.004,0x6a5236);return}
+      add('cyl',x,y-.02,z,.08,.035,.08,0,0x8a7a62);add('coneThatch',x,y+.012,z,.11,.08,.11,rot,0xb0a070);dz(.078,y-.01,.028);return}/* a round hut */
+    if(cu==='meso'){
+      if(h2<.45){add('adobe',x,y-.02,z,.08,.035,.06,rot,0xc8b490);P('hipThatch',x,y+.012,z,rot,0,0,0,.11,.065,.09,0xb8a870);P('box',x,y-.01,z,rot,0,.031,0,.02,.026,.006,0x2a2018);return}/* palm-thatched hut */
+      if(h2<.75){add('cyl',x,y-.02,z,.07,.04,.07,0,0xb8a080);add('coneThatch',x,y+.016,z,.095,.1,.095,rot,0xa89860);dz(.068,y-.01,.03);return}/* a round pole hut under a steep palm roof */
+      add('adobe',x,y-.02,z,.14,.034,.065,rot,0xc0a888);P('hipThatch',x,y+.012,z,rot,0,0,0,.165,.06,.09,0xb0a068);P('box',x,y-.01,z,rot,0,.034,0,.02,.026,.006,0x2a2018);return}/* a long hut */
     const STRAW=[0xd8c08a,0xc8a870,0xb89860,0xa8905a],WATTLE=[0x7d6248,0x8a6e50,0x6e5640];
     if(h2<.38){/* a round hut: wattle-and-daub walls under a thatched cone, the thatch bound tight at the top */const s=.9+h3*.3;
       add('cyl',x,y-.02,z,.08*s,.042,.08*s,0,WATTLE[(hk*3)|0]);add('coneThatch',x,y+.018,z,.115*s,.075*s,.115*s,rot,STRAW[(h3*4)|0]);
@@ -990,7 +1017,7 @@ kit('moat',unitCyl(28),inlandWaterMat('moat'),400,false);BUILD_KITS.push('moat')
   x.putImageData(im,0,0);const t=new THREE.CanvasTexture(cv);
   const m=stdMat({map:TX.dirt,alphaMap:t,transparent:true,depthWrite:false,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   kit('worn',(()=>{const g=new THREE.CircleGeometry(.5,20);g.rotateX(-Math.PI/2);return g})(),m,4000,false);KITS.worn.mesh.renderOrder=1;BUILD_KITS.push('worn')}
-function worn(x,z,sx,sz,rot){let y=-1e9;for(const [u,v] of [[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]]){const c=Math.cos(rot||0),s=Math.sin(rot||0),X=x+u*sx*c+v*sz*s,Z=z-u*sx*s+v*sz*c;y=Math.max(y,groundY(X,Z))}
+function worn(x,z,sx,sz,rot){{const t=tileAt(x,z);if(t>=0&&(biome[t]===9||biome[t]===10))return}/* no bare earth showing through tundra snow */let y=-1e9;for(const [u,v] of [[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]]){const c=Math.cos(rot||0),s=Math.sin(rot||0),X=x+u*sx*c+v*sz*s,Z=z-u*sx*s+v*sz*c;y=Math.max(y,groundY(X,Z))}
   add('worn',x,y+.003,z,sx,1,sz,rot||0,0x948a76)}
 function wornPath(x0,z0,x1,z1,w){const dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz);if(L<.02)return;const n=Math.max(1,Math.ceil(L/(w*1.4)));/* a track of small overlapping patches, soft along its whole length */
   for(let k=0;k<n;k++){const t=(k+.5)/n,j=(hash(x0*31+k*7.7)-.5)*w*.5;worn(x0+dx*t-dz/L*j,z0+dz*t+dx/L*j,w*2.2,w*1.6,Math.atan2(-dz,dx))}}
@@ -1018,7 +1045,7 @@ let CC_SZ=1;
 /* ---------- a Stone Age camp: trampled earth round a shared hearth, with the work of the day lying about ----------
    log seats round the fire, racks of drying hides, a woodpile, a knapping stone strewn with flakes, clay pots, a carved pole,
    little garden plots on the edge of the camp, and a dugout canoe drawn up on the nearest shore */
-const HIDE=[0xb08a5a,0xc8a878,0x9a7448,0xd8c4a0],OCHRE=[0xa83a2a,0xc8a050,0x2a2420,0xe8e0d0];
+const HIDE=[0x8a6a46,0x9a7a56,0x7a5c3c,0xa8906c],OCHRE=[0xa83a2a,0xc8a050,0x2a2420,0xe8e0d0];
 function campLog(x,z,len,rot,d,col){add('tlog',x,groundY(x,z)+d*.45,z,len,d,d,rot,col==null?0x6b5038:col)}
 function stoneCamp(n,c,cx,cy,cz,cap,i0){const h=k=>hash(i0*13.7+k*7.31),nc=parseInt(n.color.slice(1),16),KO=c._campKO=[];
   const r=(cap?.36:.25)*Math.max(.75,CC_SZ),gy=(x,z)=>groundY(x,z);
@@ -1081,8 +1108,8 @@ function cityCenter(n,c,cx,cy,cz,e,cap,i0){if(e===0){stoneCamp(n,c,cx,cy,cz,cap,
     if(ti>=0&&ti<N&&owner[ti]===n.id&&(biome[ti]===4||biome[ti]===8)&&groundY(hx,hz)>waterY+.05)herds.push({x:hx,z:hz,kind:(q=>q<.45?'sheep':q<.78?'cow':q<.9?'pig':'horse')(hash(i0+h*3)),n:3+((hash(i0*17+h)*4)|0),seed:i0*7+h})}}}
 function harbour(c,cx,cz,e,i0,lvl){let d=-1;for(let q=0;q<4;q++){const X=wrapTX(c.x+DX[q]),Y=c.y+DY[q];if(X<0||Y<0||X>=W||Y>=H)continue;if(isWater(Y*W+X)){d=q;break}}c._berths=null;if(d<0)return;
   /* berths alongside the pier, where merchantmen come in and tie up */{const L0=e>=SAIL?.55:.32,rot=Math.atan2(-DY[d],DX[d]);c._berths=[-1,1].map(sd=>[cx+DX[d]*(.45+L0*.3)+DY[d]*.11*sd,cz+DY[d]*(.45+L0*.3)+DX[d]*.11*sd,rot]).filter(b=>{const t=tileAt(b[0],b[1]);return t>=0&&isWater(t)})}
+  if((lvl||0)>=5&&bigHarbour(c,cx,cz,e,i0,lvl,d))return;/* a big harbour builds its own yard into the quay */
   if(e>=2)shipyard(c,cx,cz,e,i0,d);
-  if((lvl||0)>=5&&bigHarbour(c,cx,cz,e,i0,lvl,d))return;
   const len=e>=SAIL?.55:.32,px=cx+DX[d]*.45,pz=cz+DY[d]*.45,ax=DX[d]?len:.06,az=DY[d]?len:.06;
   add('box',px,waterY-.04,pz,ax,.06,az,0,e>=6?0x9a9a96:0x6b5038);
   for(const s of [-1,0,1])add('cyl',px+DX[d]*len*.45*s,waterY-.15,pz+DY[d]*len*.45*s,.016,.18,.016,0,0x4a3828);
@@ -1093,7 +1120,7 @@ function harbour(c,cx,cz,e,i0,lvl){let d=-1;for(let q=0;q<4;q++){const X=wrapTX(
   if(e>=5){const kx=px+DX[d]*len*.3+DY[d]*.05,kz=pz+DY[d]*len*.3+DX[d]*.05;add('cyl',kx,waterY,kz,.012,.22,.012,0,0xd8a02a);add('box',kx,waterY+.21,kz,DX[d]?.016:.14,.012,DX[d]?.14:.016,0,0xd8a02a)}}
 /* a shipyard beside the harbour: a slipway running down into the water with a hull on the stocks, its ribs still open at the stern,
    scaffold posts and a beam over it, and a stack of timber on the shore. From the age of steam the hull is grey steel under a gantry. */
-function shipyard(c,cx,cz,e,i0,d){c._yard=null;const steel=e>=5,big=e>=4?1.3:1,pier=[cx+DX[d]*.45,cz+DY[d]*.45];
+function shipyard(c,cx,cz,e,i0,d){c._yard=null;const steel=e>=5,big=e>=4?1.3:1,pier=[cx+DX[d]*.45,cz+DY[d]*.45],wh=[cx+DX[d]*.25+DY[d]*.2,cz+DY[d]*.25+DX[d]*.2];/* the pier and the warehouse */
   /* find a bit of shore: dry ground here, open water a short way further out, clear of the pier and of anything built */
   let best=null;const a0=hash(i0*5.1)*Math.PI*2;
   for(let k=0;k<32&&!best;k++){const an=a0+k*Math.PI*2/32,ux=Math.cos(an),uz=Math.sin(an);let dry=null;
@@ -1103,15 +1130,17 @@ function shipyard(c,cx,cz,e,i0,d){c._yard=null;const steel=e>=5,big=e>=4?1.3:1,p
       if(dry==null||r-dry>.14)break;if(dry<.42)break;/* not on the market square */
       const lx=cx+ux*dry,lz=cz+uz*dry,mx=lx+ux*.07*big,mz=lz+uz*.07*big,ex=lx+ux*.2*big,ez=lz+uz*.2*big,te=tileAt(ex,ez);
       if(te<0||groundY(ex,ez)>waterY-.002)break
-      if(Math.hypot(mx-pier[0],mz-pier[1])<.2)break
+      if(Math.hypot(mx-pier[0],mz-pier[1])<.2||Math.hypot(mx-wh[0],mz-wh[1])<.24)break
       if(c._berths&&c._berths.some(q=>Math.hypot(q[0]-mx,q[1]-mz)<.22))break;
       /* the slip runs straight down the beach into the water, not wherever the street happened to be heading */
       let vx=ux,vz=uz;{const e_=.05,gxx=groundY(lx+e_,lz)-groundY(lx-e_,lz),gzz=groundY(lx,lz+e_)-groundY(lx,lz-e_),m=Math.hypot(gxx,gzz);
         if(m>.004){const dx=-gxx/m,dz=-gzz/m,qx=lx+dx*.2*big,qz=lz+dz*.2*big;if(groundY(qx,qz)<waterY-.002&&dx*ux+dz*uz>.2){vx=dx;vz=dz}}}
       const mx2=lx+vx*.07*big,mz2=lz+vz*.07*big,A=Math.atan2(-vz,vx),o={x:mx2,z:mz2,hw:.13*big,hd:.065*big,c:Math.cos(A),s:Math.sin(A)};o.r=Math.hypot(o.hw,o.hd);
       if(footHits(o))break;best={x:lx,z:lz,ux,uz,A,o};break}}
-  if(!best)return;footAdd(best.o);
-  const {x:X,z:Z,A}=best,C=Math.cos(A),S=Math.sin(A),gy=(lx,lz)=>groundY(X+lx*C+lz*S,Z-lx*S+lz*C),wood=0x6b5038,dark=steel?0x4a4e54:0x5a4632;
+  if(!best)return;footAdd(best.o);shipyardAt(c,best.x,best.z,best.A,e,i0)}
+/* the yard itself, its slipway running from (X,Z) out along angle A into the water */
+function shipyardAt(c,X,Z,A,e,i0){const steel=e>=5,big=e>=4?1.3:1;
+  const C=Math.cos(A),S=Math.sin(A),gy=(lx,lz)=>groundY(X+lx*C+lz*S,Z-lx*S+lz*C),wood=0x6b5038,dark=steel?0x4a4e54:0x5a4632;
   c._yard=[X,Z];const pf=ROTF;ROTF={x:X,z:Z,c:C,s:S,a:A};
   const ad=(k,lx,y,lz,...r)=>add(k,X+lx,y,Z+lz,...r),gw=lx=>Math.max(waterY,gy(lx,0));
   try{const L=.18*big,W2=.042*big,hc=.046*big,rib=steel?0x6a6e74:0x9a7a52,ph=.085*big;
@@ -1150,9 +1179,13 @@ function bigHarbour(c,cx,cz,e,i0,lvl,d){const fx=DX[d],fz=DY[d],px=-fz,pz=fx,big
   for(let l=-span;l<=span+1e-6;l+=seg){const t=shoreAt(l);if(t!=null)pts.push([l,t])}
   if(pts.length<3)return false;
   /* the quay: a stone wall along the waterline, with a paved top */
-  for(const [l,t] of pts){const x=cx+fx*(t-.03)+px*l,z=cz+fz*(t-.03)+pz*l;add('stone',x,waterY-.03,z,.08,.06,seg*1.02,rot,stoneC);add('stone',x-fx*.07,waterY+.026,z-fz*.07,.08,.006,seg*1.02,rot,0xb8b0a0)}
-  /* jetties out over the water, with boats and ships alongside */
   const nj=Math.min(pts.length-1,big?Math.min(6,2+((lvl-5)/2|0)):2+(lvl>=7?1:0)),ship=e>=2?hbShipKit(e):null;
+  /* the shipyard takes one stretch of the quay, away from the jetties: the wall stops there and the slipway runs down into the water */
+  let yi=-1;c._yard=null;if(e>=2&&pts.length>=4){const used=new Set();for(let k=0;k<nj;k++){const j=Math.round((k+.5)/nj*(pts.length-1));used.add(j-1);used.add(j);used.add(j+1)}
+    for(const j of [pts.length-1,0,pts.length-2,1])if(!used.has(j)){const [l,t]=pts[j],x=cx+fx*(t-.05)+px*l,z=cz+fz*(t-.05)+pz*l;if(groundY(x-fx*.12,z-fz*.12)>waterY+.004&&groundY(x+fx*.22,z+fz*.22)<waterY-.002){yi=j;break}}}
+  for(const [j,[l,t]] of pts.entries()){if(j===yi)continue;const x=cx+fx*(t-.03)+px*l,z=cz+fz*(t-.03)+pz*l;add('stone',x,waterY-.03,z,.08,.06,seg*1.02,rot,stoneC);add('stone',x-fx*.07,waterY+.026,z-fz*.07,.08,.006,seg*1.02,rot,0xb8b0a0)}
+  if(yi>=0){const [l,t]=pts[yi],X=cx+fx*(t-.05)+px*l,Z=cz+fz*(t-.05)+pz*l;shipyardAt(c,X,Z,Math.atan2(-fz,fx),e,i0)}
+  /* jetties out over the water, with boats and ships alongside */
   for(let k=0;k<nj;k++){const [l,t]=pts[Math.round((k+.5)/nj*(pts.length-1))],len=(big?.42:.32)+hash(i0+k*3)*.12;
     const x0=cx+fx*t+px*l,z0=cz+fz*t+pz*l,mx=x0+fx*len/2,mz=z0+fz*len/2;
     if(groundY(x0+fx*len,z0+fz*len)>waterY-.003)continue;
@@ -1879,11 +1912,11 @@ function roadPlanLines(){
       const a=rest.splice(bi,1)[0],b=conn[bj];conn.push(a);if(bd>22)continue;
       const path=roadPath(a,b,n.id,used);if(path)lines.push({path,w,t,nid:n.id})}}
   for(const n of nations){if(!n.alive||!n.cities.length)continue;for(const m of n.trade){const B=nations[m];if(!B||!B.alive||m<n.id||!B.cities.length||!n.nb.has(m))continue;
-    const path=roadPath(n.cities[0],B.cities[0],-1,used);if(path){const e=Math.min(n.era,B.era);lines.push({path,w:e<3?.05:e<5?.065:.09,t:e<4?0:e<6?1:2,nid:n.id})}}}
+    const path=roadPath(n.cities[0],B.cities[0],-1,used);if(path){const e=Math.min(n.era,B.era);if(e>=1)lines.push({path,w:e<3?.05:e<5?.065:.09,t:e<4?0:e<6?1:2,nid:n.id})}}}
   /* trading partners that can be reached over land are joined where their towns lie nearest, so the two road networks meet */
   {const done=new Set();for(const n of nations){if(!n.alive||!n.cities.length)continue;for(const m of n.trade||[]){const B=nations[m];if(!B||!B.alive||!B.cities.length)continue;const key=Math.min(n.id,m)+':'+Math.max(n.id,m);if(done.has(key))continue;done.add(key);
       let a=null,b=null,bd=1e9;for(const p of n.cities)for(const q of B.cities){const d=Math.hypot(p.x-q.x,p.y-q.y);if(d<bd){bd=d;a=p;b=q}}if(!a||bd>34)continue;
-      const path=roadPath(a,b,-1,used);if(path){const e=Math.min(n.era,B.era);lines.push({path,w:e<3?.05:e<5?.065:.09,t:e<4?0:e<6?1:2,nid:n.id,trade:m})}}}}
+      const path=roadPath(a,b,-1,used);if(path){const e=Math.min(n.era,B.era);if(e>=1)lines.push({path,w:e<3?.05:e<5?.065:.09,t:e<4?0:e<6?1:2,nid:n.id,trade:m})}}}}
   return lines}
 function roadPlan(){const sig=roadPlanSig();if(sig===ROADPLAN.sig)return ROADPLAN;
   const lines=roadPlanLines(),res=new BitGrid(),box=[];
@@ -2028,6 +2061,10 @@ function rebuildTrees0(){const RLOOK=typeof isRealLook==='function'&&isRealLook(
   for(const nn of nations){if(!nn.alive)continue;for(const c of nn.cities){const L=c._lumber;if(!L||year-L.y>30||occupied.has(L.i))continue;if(TREC)TREC.t=L.i;
     const X=L.i%W,Y=(L.i/W)|0,ax=wx(X),az=wz(Y),dx=c.x-X,dy=c.y-Y,dl=Math.hypot(dx,dy)||1,x=ax+dx/dl*.32,z=az+dy/dl*.32,y=groundY(x,z),ro=Math.atan2(dx,dy);if(y<waterY+.04)continue;
     if(nn.era>=5){add('camp',x,y-.01,z,.14,.06,.08,ro,0x8a7a68);add('camp',x,y+.05,z,.15,.012,.09,ro,0x5a4a3e,.18);add('stump',x+.05,y,z+.02,.008,.12,.008,0,0x6a6866)}
+    else if(nn.era===0){/* the first woodcutters: a lean-to of branches and a loose heap of felled trunks, no shed and no sawn stack */
+      for(let q=0;q<5;q++){const o=(q-2)*.014;add('logs',x+Math.cos(ro)*o,y+.022,z-Math.sin(ro)*o,.07,.007,.007,ro+1.57,0x6a5236,.7)}
+      for(let q=0;q<5;q++){const a=ro+(hash(L.i+q*7)-.5)*1.2,px=x-.07*Math.sin(ro+1.57)+(hash(L.i*3+q)-.5)*.05,pz=z-.07*Math.cos(ro+1.57)+(hash(L.i*5+q)-.5)*.05;add('logs',px,y+.01+(q>2?.016:0),pz,.1+hash(L.i+q)*.04,.02,.02,a,0x7a5a3a)}
+      add('stump',x+.07*Math.cos(ro),y-.004,z-.07*Math.sin(ro),.035,.03,.035,0,0x8a6a44);continue}
     else{add('camp',x,y-.01,z,.06,.065,.05,ro,0x8a6a48);add('camp',x,y+.058,z,.075,.012,.065,ro,0x5a4028,.3)}
     add('stump',x+.07*Math.cos(ro),y-.004,z-.07*Math.sin(ro),.04,.035,.04,0,0x8a6a44);
     for(let r=0;r<2;r++)for(let q=0;q<4-r;q++){const off=(q-(3-r)/2)*.024,px=x-.07*Math.sin(ro+1.57),pz=z-.07*Math.cos(ro+1.57);add('logs',px+Math.sin(ro)*off,y+.01+r*.02,pz+Math.cos(ro)*off,.11,.022,.022,ro,0x8a6440)}}}
@@ -2066,6 +2103,18 @@ const CLOTH=[
 const limbGeo=(w,l,d)=>{const g=new THREE.BoxGeometry(w,l,d);g.translate(0,-l/2,0);return g};
 const upGeo=g=>{g.computeBoundingBox();g.translate(0,-g.boundingBox.min.y,0);return g};
 const figMat=stdMat({roughness:.8});
+/* the built-up figures of a boat's crew ride the live waves with their boat (see instFloatHook): their copies are flagged by adding 8 to the red of
+   their colour, which the shader takes back off */
+{const prev=figMat.onBeforeCompile;figMat.onBeforeCompile=function(sh,r){if(prev)prev.call(this,sh,r);floatBind();Object.assign(sh.uniforms,FLOATU);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform sampler2D uFlD,uFlO0,uFlO1;uniform vec2 uFlM;uniform float uFlOn,uFlE;uniform vec4 uFlL;')
+    .replace('#include <color_vertex>',`#include <color_vertex>
+#ifdef USE_INSTANCING_COLOR
+  if(instanceColor.x>4.)vColor.x*=(instanceColor.x-8.)/instanceColor.x;
+#endif`).replace('#include <begin_vertex>',`#include <begin_vertex>
+#ifdef USE_INSTANCING_COLOR
+  if(instanceColor.x>4.&&uFlOn>.5){vec2 ip=instanceMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
+    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
+#endif`)};figMat.customProgramCacheKey=()=>'figfloat'}
 const limbCyl=(t,b)=>{const g=new THREE.CylinderGeometry(t,b,1,7);g.translate(0,-.5,0);return g};
 kit('pLeg',limbCyl(.5,.42),figMat,5200,false);kit('pArm',limbCyl(.5,.4),figMat,5200,false);kit('pShin',limbCyl(.44,.36),figMat,5200,false);
 kit('pShoe',(()=>{const g=new THREE.SphereGeometry(.5,7,4,0,Math.PI*2,0,Math.PI/2);g.translate(0,0,.12);return g})(),figMat,5200,false);
@@ -2085,7 +2134,7 @@ const FIG_KITS=['pGondola','pLeg','pArm','pShin','pShoe','pHand','pTorso','pHead
 const dummyR=new THREE.Object3D();dummyR.rotation.order='YXZ';
 function addR(name,x,y,z,sx,sy,sz,ry,rx,rz,hex){const K=KITS[name];if(K.k>=K.cap&&!kitGrow(K,K.k+1))return;if(SJ)sjTouch(name,K);
   dummyR.position.set(x,y,z);dummyR.rotation.set(rx||0,ry||0,rz||0);dummyR.scale.set(sx,sy,sz);dummyR.updateMatrix();
-  K.mesh.setMatrixAt(K.k,dummyR.matrix);K.mesh.setColorAt(K.k,tmpC.set(hex).convertSRGBToLinear());K.k++}
+  K.mesh.setMatrixAt(K.k,dummyR.matrix);K.mesh.setColorAt(K.k,tmpC.set(hex).convertSRGBToLinear());if(typeof ADDM_FLOAT!=='undefined'&&ADDM_FLOAT&&K.mesh.material===figMat)K.mesh.instanceColor.array[K.k*3]+=8;K.k++}
 const mixHex=(a,b,f)=>{const m=(s)=>Math.round(((a>>s)&255)*(1-f)+((b>>s)&255)*f);return (m(16)<<16)|(m(8)<<8)|m(0)};
 function dressFolk(w,n){const e=n.era,C=CLOTH[e],r=mulberry32(w.seed),pk=a=>a[(r()*a.length)|0];
   w.fem=r()<.5;w.kid=r()<.14;w.skin=pk(SKIN);w.hair=e>=5&&r()<.15?0x9a9a96:pk(FHAIR);w.top=r()<.18?(c=>e<=5?mixHex(c,0x6a5a44,.5):c)(parseInt(n.color.slice(1),16)):pk(C.top);/* the nation's colour, dyed faded in the old days */w.bot=pk(C.bot);

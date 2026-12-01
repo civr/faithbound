@@ -924,3 +924,81 @@ function maybeGuide(){let seen=false;try{seen=localStorage.getItem('fb.guided')=
 
 /* the very big worlds: buttons after Huge */
 {const seg=$('#sizeSeg'),cu=seg&&seg.querySelector('[data-size="custom"]');if(seg)for(const [k,l] of [['giant','Giant'],['colossal','Colossal'],['titan','Titan']]){if(seg.querySelector(`[data-size="${k}"]`))continue;const b=document.createElement('button');b.dataset.size=k;b.textContent=l;seg.insertBefore(b,cu||null)}}
+
+/* ---------- a quieter interface ----------
+   Fewer things on screen at once: the top right keeps Nations, Letters and the Menu, with everything else under one "More" list;
+   the powers tray is slimmer; panels are light smoked glass instead of walnut trays with brass rims; prayers start folded to a
+   single line; the tool hint shows for a few seconds and goes; and event cards sit at the side without darkening the world. */
+(function(){
+  const css=`
+body.ui-workbench .glass{background:linear-gradient(180deg,rgba(36,26,18,.66),rgba(22,16,11,.72));border:1px solid rgba(240,215,154,.13);border-radius:12px;
+  backdrop-filter:blur(12px) saturate(1.1);-webkit-backdrop-filter:blur(12px) saturate(1.1);box-shadow:0 8px 22px rgba(0,0,0,.24)}
+body.ui-workbench .modal-box,body.ui-workbench .sheet{background:linear-gradient(180deg,rgba(38,28,20,.9),rgba(24,17,12,.93))}
+body.ui-workbench .status{padding:6px 14px;gap:12px}
+body.ui-workbench .status .yr{font-size:1.08rem}
+body.ui-workbench .res b{font-size:1rem}
+body.ui-workbench .speed,body.ui-workbench .panelsnav{padding:3px;gap:2px}
+body.ui-workbench .speed .ib,body.ui-workbench .panelsnav .ib{width:30px;height:30px;background:transparent;border:1px solid transparent;box-shadow:none;color:#d9c7a2}
+body.ui-workbench .speed .ib:hover,body.ui-workbench .panelsnav .ib:hover{background:rgba(255,236,200,.08);border-color:transparent;box-shadow:none;color:#fff1cf}
+body.ui-workbench .speed .ib[aria-pressed="true"],body.ui-workbench .panelsnav .ib[aria-pressed="true"],body.ui-workbench .panelsnav .ib.on{background:rgba(240,200,120,.22);color:#ffe2a6;border-color:rgba(240,215,154,.3);box-shadow:none}
+body.ui-workbench .panelsnav{overflow:visible;max-width:none}
+.panelsnav .morepop{position:absolute;top:calc(100% + 6px);right:0;min-width:190px;padding:5px;display:grid;gap:1px;z-index:20}
+body.ui-workbench .panelsnav .morepop{background:linear-gradient(180deg,rgba(38,28,20,.96),rgba(24,17,12,.97))}
+.panelsnav .morepop[hidden]{display:none}
+.bar:has(.morepop:not([hidden])){z-index:40}
+body.ui-workbench .panelsnav .morepop .ib{width:auto;height:auto;display:flex;align-items:center;gap:10px;justify-content:flex-start;padding:7px 10px;border-radius:8px;position:relative}
+body.ui-workbench .panelsnav .morepop .ib span{display:inline;opacity:1;position:static;font-size:.82rem;font-weight:500;color:inherit;background:none;padding:0;transform:none;box-shadow:none;border:0;white-space:nowrap}
+.panelsnav .morepop .ib em{position:static!important;margin-left:auto}
+#moreBtn{position:relative}#moreBtn.ask::after{content:"";position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--gold,#d8b04a);box-shadow:0 0 6px var(--gold,#d8b04a)}
+body.ui-workbench .dock{padding:3px 8px 6px;gap:4px;border-radius:14px}
+body.ui-workbench .tabs{padding:0 0 3px;border-bottom-color:rgba(240,215,154,.1)}
+body.ui-workbench .tabs .ib{font-size:.72rem;padding:3px 8px;color:#bba680}
+body.ui-workbench .tabs .ib[aria-pressed="true"]{background:rgba(240,200,120,.2);color:#ffe2a6;box-shadow:none}
+body.ui-workbench .cards{gap:2px 2px}
+body.ui-workbench .pc{width:56px;row-gap:3px}
+body.ui-workbench .pc svg{width:36px!important;height:36px!important;padding:8px}
+body.ui-workbench .pc b{font-size:.62rem;font-weight:500;color:#e6d8bb}
+body.ui-workbench .pc small{top:-2px;right:4px;min-width:0;padding:0 4px;font-size:.58rem;font-weight:600;color:#e8c98a;background:rgba(10,6,3,.7);border:0;box-shadow:none}
+body.ui-workbench .hint{transition:opacity .6s ease}
+.hint.gone{opacity:0;pointer-events:none}
+.modal:has(.evopts){background:transparent;pointer-events:none;place-items:end end;padding:0 16px 140px}
+.modal:has(.evopts) .modal-box{pointer-events:auto;width:min(340px,100%);padding:14px 14px 12px;gap:9px}
+.modal:has(.evopts) .modal-box h2{font-size:1.15rem}
+.modal:has(.evopts) .modal-box h2::after{display:none}
+.modal:has(.evopts) .modal-box p.note{font-size:.84rem!important;margin:0}
+.modal:has(.evopts) .evopts .btn{padding:6px 10px}
+.modal:has(.evopts) .evopts .btn small{font-size:.72rem}
+`;
+  const st=document.createElement('style');st.id='tidyCss';st.textContent=css;document.head.appendChild(st);
+  /* prayers start folded to their heading line; one click opens them */
+  if(window.prayFold===undefined)window.prayFold=true;
+  /* the top right: everything but Nations, Letters and the Menu goes under "More" */
+  const HIDE=['[data-panel="faiths"]','[data-panel="wars"]','[data-panel="world"]','[data-panel="chronicle"]','[data-panel="town"]','#coopBtn','#spaceBtn','#uiHideBtn','#fsBtn'];
+  function tidyNav(){const nav=document.querySelector('.panelsnav'),menu=document.getElementById('menuBtn');if(!nav||!menu)return;
+    let more=document.getElementById('moreBtn'),pop=nav.querySelector('.morepop');
+    if(!more){more=document.createElement('button');more.className='ib';more.id='moreBtn';more.setAttribute('aria-label','More');more.title='More';more.setAttribute('aria-expanded','false');
+      more.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span>More</span>';
+      pop=document.createElement('div');pop.className='glass morepop';pop.hidden=true;pop.setAttribute('role','menu');
+      nav.insertBefore(more,menu);nav.appendChild(pop);
+      const shut=()=>{pop.hidden=true;more.setAttribute('aria-expanded','false')};
+      more.addEventListener('click',e=>{e.stopPropagation();pop.hidden=!pop.hidden;more.setAttribute('aria-expanded',String(!pop.hidden))});
+      pop.addEventListener('click',()=>setTimeout(shut,0));
+      document.addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&e.target!==more&&!more.contains(e.target))shut()});
+      document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()})}
+    for(const q of HIDE){const b=nav.querySelector(q);if(b&&b.parentElement!==pop){pop.appendChild(b);b.setAttribute('role','menuitem')}}
+    /* Letters stays out on the bar, after Nations (it is added next to the Chronicle, which now lives in the list) */
+    const L=nav.querySelector('[data-panel="letters"]');if(L&&L.parentElement!==nav)nav.insertBefore(L,more);
+    /* a dot on "More" when something inside it wants attention (a town asking for you, a count on a button) */
+    const flag=()=>{const v=[...pop.children].some(b=>b.classList.contains('ask')||(b.querySelector('em')&&b.querySelector('em').textContent.trim()));if(more.classList.contains('ask')!==v)more.classList.toggle('ask',v)};
+    flag();if(!pop._mo){pop._mo=new MutationObserver(flag);pop._mo.observe(pop,{subtree:true,attributes:true,attributeFilter:['class'],childList:true,characterData:true})}}
+  /* the tool hint says its piece for a few seconds, then fades; warnings stay until they change */
+  function tidyHint(){const h=document.getElementById('hint');if(!h||h._tidy)return;h._tidy=1;let t=0,last='';
+    let la=null,done=false;const show=()=>{const txt=h.textContent.trim(),al=h.classList.contains('alert');
+      if(txt===last&&al===la){if(done&&!h.classList.contains('gone'))h.classList.add('gone');return}/* the game rewrites the hint's classes: keep it faded */
+      last=txt;la=al;done=false;if(h.classList.contains('gone'))h.classList.remove('gone');clearTimeout(t);
+      if(!al)t=setTimeout(()=>{done=true;if(!h.classList.contains('gone'))h.classList.add('gone')},txt.startsWith('Drag to move')?9000:5000)};
+    new MutationObserver(show).observe(h,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']});show()}
+  function tidy(){try{tidyNav();tidyHint()}catch(e){console.warn('tidy',e)}}
+  tidy();window.addEventListener('load',tidy);setTimeout(tidy,1500);setTimeout(tidy,5000);
+  if(typeof startPlaying==='function'){const _s=startPlaying;startPlaying=function(){const r=_s.apply(this,arguments);setTimeout(tidy,50);return r}}
+})();
