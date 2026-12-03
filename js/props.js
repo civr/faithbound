@@ -2347,7 +2347,7 @@ kit('flameFx',(()=>{const g=new THREE.ConeGeometry(.5,1,9,4,true);g.translate(0,
 KITS.flameFx.mesh.renderOrder=6;
 let parts=[];
 const PK={smoke:{life:3.2,size:.16,grow:.35,vy:.16,col:[.62,.62,.6],a:.5},dark:{life:4,size:.2,grow:.45,vy:.2,col:[.28,.27,.26],a:.6},
-  fire:{life:.7,size:.065,grow:-.04,vy:.36,col:[1,.6,.2],a:.7},ember:{life:2.2,size:.022,grow:-.01,vy:.45,col:[1,.62,.22],a:1},glow:{life:1.1,size:.3,grow:.08,vy:.02,col:[1,.42,.12],a:.26},flash:{life:.12,size:.06,grow:.05,vy:0,col:[1,.85,.5],a:1},foam:{life:1.4,size:.034,grow:.04,vy:0,col:[.9,.94,.96],a:.34},
+  fire:{life:.7,size:.065,grow:-.04,vy:.36,col:[1,.6,.2],a:.7},ember:{life:2.2,size:.022,grow:-.01,vy:.45,col:[1,.62,.22],a:1},glow:{life:1.1,size:.3,grow:.08,vy:.02,col:[1,.42,.12],a:.26},flash:{life:.12,size:.06,grow:.05,vy:0,col:[1,.85,.5],a:1},foam:{life:1.2,size:.018,grow:.025,vy:0,col:[.9,.94,.96],a:.14},
   rain:{life:.55,size:.035,grow:0,vy:-6.5,col:[.72,.78,.88],a:.55},snow:{life:4,size:.05,grow:0,vy:-.85,col:[1,1,1],a:.9},
   miasma:{life:4,size:.45,grow:.6,vy:.03,col:[.56,.64,.4],a:.22},
   spray:{life:.6,size:.02,grow:.01,vy:.18,col:[.85,.92,1],a:.8},

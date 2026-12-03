@@ -40,3 +40,7 @@ Wild animals (added Nov 2026):
 - rw_boar: Quaternius "Pig" (Farm Animals Animated, CC0), recoloured.
 
 - dragon.glb — "Cethiel's Dragon 3D" by Drummyfish and Cethiel, CC0 1.0 (public domain), https://opengameart.org/content/cethiels-dragon-3d. Converted from Collada with its idle, walk and attack animations; the texture's colours baked into vertex colours.
+
+## Watercraft Kit (Kenney) — CC0
+steamer_a.glb (ship-ocean-liner-small), steamer_b.glb (ship-ocean-liner), bulk_ship.glb (ship-cargo-b), container_ship.glb (ship-cargo-a).
+Source: https://kenney.nl/assets/watercraft-kit — CC0 1.0. Colours baked from the kit's colormap into vertex colours.

@@ -67,7 +67,7 @@ const MODEL_DEFS={
   female_casual:{none:1,h:.047,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},female_dress:{none:1,h:.047,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
   knightcharacter:{none:1,h:.052,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
   dragon:{len:.5,axis:'z',vcol:1,anims:{walk:['Walk',10],idle:['Idle',8],attack:['Attack',8]}},
-  viking_boat:{len:.42,axis:'x'},liner:{len:.72,axis:'x'},sail_ship:{len:.52,axis:'x'},boatwsail:{len:.2,axis:'x'},cruiseship:{len:.85,axis:'x'},
+  viking_boat:{len:.42,axis:'x'},liner:{len:.72,axis:'x'},sail_ship:{len:.52,axis:'x'},boatwsail:{len:.2,axis:'x'},cruiseship:{len:.85,axis:'x'},steamer_a:{len:.6,axis:'x',vcol:1},steamer_b:{len:.78,axis:'x',vcol:1},bulk_ship:{len:.68,axis:'x',vcol:1},container_ship:{len:.85,axis:'x',vcol:1},
   commercial_airplane:{len:.6,axis:'x'},military_airplane:{len:.3,axis:'x'},smallplane:{len:.22,axis:'x'},
   tank:{len:.17,axis:'x'},tank2:{len:.17,axis:'x'},tank3:{len:.17,axis:'x'},
   zebra:{len:.068,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},llama:{len:.06,axis:'z',anims:{idle:['Idle',4]}},wolf:{len:.056,axis:'z',anims:{walk:['Walking',8],idle:['Idle',2]}},
@@ -78,7 +78,7 @@ rw_bison:{len:.07,axis:'z',anims:{walk:['Walk',8],run:['Gallop',6],idle:['Idle',
   rw_ibex:{len:.04,axis:'z',anims:{walk:['Walk',8],run:['Gallop',6],idle:['Idle',3]}},rw_boar:{len:.044,axis:'z',anims:{idle:['Idle',4]}},
   fish1:{len:.022,axis:'z',anims:{swim:['Swim',4]}},fish2:{len:.02,axis:'z',anims:{swim:['Swim',4]}},fish3:{len:.02,axis:'z',anims:{swim:['Swim',4]}}};
 /* per-model corrections found by looking at them in the game */
-const MODEL_FIX={wolf:{flip:1},liner:{flip:1},male_casual:{yaw:-Math.PI/2},male_shirt:{yaw:-Math.PI/2},female_casual:{yaw:-Math.PI/2},female_dress:{yaw:-Math.PI/2},knightcharacter:{yaw:-Math.PI/2},tank:{flip:1},tank2:{flip:1},tank3:{flip:1},commercial_airplane:{yaw:Math.PI/2},military_airplane:{yaw:Math.PI/2},smallplane:{yaw:Math.PI/2}};
+const MODEL_FIX={steamer_a:{flip:1},steamer_b:{flip:1},bulk_ship:{flip:1},container_ship:{flip:1},wolf:{flip:1},liner:{flip:1},male_casual:{yaw:-Math.PI/2},male_shirt:{yaw:-Math.PI/2},female_casual:{yaw:-Math.PI/2},female_dress:{yaw:-Math.PI/2},knightcharacter:{yaw:-Math.PI/2},tank:{flip:1},tank2:{flip:1},tank3:{flip:1},commercial_airplane:{yaw:Math.PI/2},military_airplane:{yaw:Math.PI/2},smallplane:{yaw:Math.PI/2}};
 const MODEL_CAP={dragon:6,zebra:300,llama:200,wolf:200,dolphin:60,shark:30,whale:20,manta_ray:30,fish1:300,fish2:300,fish3:300,cow:500,horse:300,sheep:600,pig:300,male_casual:500,male_shirt:500,female_casual:500,female_dress:500,knightcharacter:700,tank:300,tank2:300,tank3:300};
 
 function findClip(anims,want){const w=want.toLowerCase();return anims.find(a=>{const n=a.name.toLowerCase().split('|').pop();return n===w||n.endsWith('_'+w)})||anims.find(a=>a.name.toLowerCase().includes(w))}
@@ -285,7 +285,17 @@ function drawFolkModel(w,gy){const name=folkModel(w);if(!modelOn(name)||(typeof 
 /* ---------- ships: a real hull for galleys, galleons and liners ---------- */
 const SHIP_GEO_CACHE={};
 function shipModelFor(era,kind){if(kind==='viking')return 'viking_boat';if(era<=2)return 'viking_boat';if(era<=4)return 'sail_ship';if(kind==='pirate')return null;
-  if(era<=6&&kind==='war')return modelOn('liner')?'warship':null;if(era===6&&Math.random()<.5)return 'cruiseship';if(era<=6)return 'liner';return null}
+  if(era<=6&&kind==='war')return modelOn('liner')?'warship':null;
+  /* steamers and bulk carriers in the industrial age; container ships and bulk carriers, and now and then a cruise ship, in the modern one */
+  const any=a=>{const o=a.filter(modelOn);return o.length?o[(Math.random()*o.length)|0]:null};
+  if(era===5)return any(['steamer_a','steamer_b','bulk_ship','steamer_a'])||'liner';
+  if(era===6)return (Math.random()<.3&&modelOn('cruiseship')?'cruiseship':any(['container_ship','bulk_ship','container_ship']))||'liner';return null}
+/* how deep a model hull sits: down to the top of its red bottom paint where it has one (the paint marks the waterline), else about 4.5% of its length */
+function shipDraft(geo){if(geo.userData.draft!=null)return geo.userData.draft;geo.computeBoundingBox();const bb=geo.boundingBox,P=geo.attributes.position,C=geo.attributes.color,H=bb.max.y-bb.min.y;let top=-1,lo=1e9,k0=-1;
+  /* the paint at the keel (red antifouling, a dark band) marks the waterline where it stops low on the hull; a hull one colour up its side gets about 4.5% of its length */
+  if(C){for(let i=0;i<P.count;i++)if(P.getY(i)<lo){lo=P.getY(i);k0=i}
+    for(let i=0;i<P.count;i++){const y=(P.getY(i)-bb.min.y)/H;if(y>.35)continue;const r=C.getX(i),g=C.getY(i),b=C.getZ(i),keel=Math.abs(r-C.getX(k0))+Math.abs(g-C.getY(k0))+Math.abs(b-C.getZ(k0))<.06;if(keel&&y>.25)top=9;else if(y<=.25&&(keel||r>.25&&r>g*3&&r>b*3))top=Math.max(top,y)}}
+  return geo.userData.draft=top>.02&&top<=.25?top*H:(bb.max.x-bb.min.x)*.045}
 /* a steam warship: the liner's hull and funnels in battleship grey, with gun turrets fore and aft */
 let WARSHIP_GEO=null;
 function warshipGeo(){if(WARSHIP_GEO)return WARSHIP_GEO;const g=MDL.geo.liner.clone(),C=g.attributes.color;
@@ -305,6 +315,8 @@ function modelShip(era,kind,color,nflag){let name=shipModelFor(era,kind);if(!nam
     /* a flagpole at the stern, the flag at its top */
     const px=bb.min.x+(bb.max.x-bb.min.x)*.06,ph=bb.max.y*.42,pole=new THREE.Mesh(SG.cyl,SM.wood);pole.scale.set(.0035,ph,.0035);pole.position.set(px,bb.max.y*.12+ph/2,0);g.add(pole);
     const f=new THREE.Mesh(SG.sail,fm);const w=.03;f.scale.set(w,w*.62,1);f.position.set(px-w*.55,bb.max.y*.12+ph-.004,0);f.userData.flag=true;g.add(f)}
+  /* the models are cut with the keel at the surface: sink the hull to a waterline, about 4.5% of the ship's length */
+  {const geo=war?MDL.geo.liner:MDL.geo[name];for(const ch of g.children)ch.position.y-=shipDraft(geo)}
   return g}
 {const _ms=makeShip;makeShip=function(era,kind,color,nflag){const g=modelShip(era,kind,color,nflag);if(g){scene.add(g);return g}/* a model ship goes on the sea like the drawn ones */return _ms.apply(this,arguments)}}
 
@@ -449,7 +461,7 @@ const lodDist=()=>(settings.power==='saver'?6.5:settings.power==='max'?13:settin
 function modelEras(n){
   if(n==='dragon')return typeof GODW!=='undefined'&&GODW.monsters&&GODW.monsters.some(m=>m.kind==='dragon')?[0,7]:[99,99];/* loaded only once a dragon is about */
   if(/^(rw_|cow|horse|sheep|pig|male_|female_|knight|tree_|bush_|rock_|zebra|llama|wolf|dolphin|shark|whale|manta|fish|deer|stag|fox|donkey)/.test(n))return [0,7];
-  if(n==='viking_boat')return [0,3];if(n==='sail_ship'||n==='boatwsail')return [2,5];if(n==='cruiseship')return [6,7];if(/plane/.test(n))return [5,7];if(/^tank/.test(n))return [5,6];
+  if(n==='viking_boat')return [0,3];if(n==='sail_ship'||n==='boatwsail')return [2,5];if(n==='cruiseship')return [6,7];if(/^steamer_/.test(n))return [5,5];if(n==='bulk_ship')return [5,6];if(n==='container_ship')return [6,7];if(/plane/.test(n))return [5,7];if(/^tank/.test(n))return [5,6];
   if(/^(egypt|japan|maya|pantheon)/.test(n))return [1,3];if(n==='torii')return [1,4];if(/^c_/.test(n))return [3,4];if(n==='med_house')return [3,6];if(/^mv_/.test(n))return [3,4];if(/^rts_/.test(n))return [2,4];
   if(/^town|^cottage/.test(n))return [4,5];if(/^farm_/.test(n))return [4,6];if(/^(sub_house|flat|shop|hospital|bank|dt_)/.test(n))return [6,6];
   if(/^(car\d|suv|sports|taxi|cop|bus|schoolbus|loco|hs_|cargo)/.test(n))return [5,6];if(/^fut_|^ship_/.test(n))return [7,7];if(n==='liner')return [5,6];return [0,7]}
