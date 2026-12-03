@@ -42,7 +42,7 @@ function partMat(){const m=new THREE.MeshStandardMaterial({vertexColors:true,rou
         .replace('#include <begin_vertex>',`#include <begin_vertex>
     #ifdef USE_INSTANCING
     if(iHair.x>4.&&uFlOn>.5){vec2 ip=instanceMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
-      float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
+      float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y*(1.-smoothstep(uFlL.y*8.,uFlL.y*20.,length(cameraPosition-vec3(ip.x,0.,ip.y)))))*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
     #endif`)}};m.customProgramCacheKey=()=>'partmat';return m}
 const MODEL_MAT=partMat();
 /* an instanced kit that also carries per-instance part colours */
@@ -67,7 +67,9 @@ const MODEL_DEFS={
   female_casual:{none:1,h:.047,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},female_dress:{none:1,h:.047,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
   knightcharacter:{none:1,h:.052,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
   dragon:{len:.5,axis:'z',vcol:1,anims:{walk:['Walk',10],idle:['Idle',8],attack:['Attack',8]}},
-  viking_boat:{len:.42,axis:'x'},liner:{len:1.1,axis:'x'},sail_ship:{len:.52,axis:'x'},boatwsail:{len:.2,axis:'x'},cruiseship:{len:1.3,axis:'x'},steamer_a:{len:.95,axis:'x',vcol:1},steamer_b:{len:1.2,axis:'x',vcol:1},bulk_ship:{len:1.05,axis:'x',vcol:1},container_ship:{len:1.35,axis:'x',vcol:1},
+  viking_boat:{len:.42,axis:'x'},liner:{len:1.1,axis:'x'},sail_ship:{len:.52,axis:'x'},boatwsail:{len:.2,axis:'x'},cruiseship:{len:1.5,axis:'x'},
+  /* steam and modern ships at one scale with each other: about 1.4 for a 270 m liner, longest for the modern giants */
+  titanic:{len:1.4,axis:'x',vcol:1,wl:.05},battleship:{len:1.3,axis:'x',vcol:1,wl:.028},container_big:{len:1.35,axis:'x',vcol:1},
   commercial_airplane:{len:.6,axis:'x'},military_airplane:{len:.3,axis:'x'},smallplane:{len:.22,axis:'x'},
   tank:{len:.17,axis:'x'},tank2:{len:.17,axis:'x'},tank3:{len:.17,axis:'x'},
   zebra:{len:.068,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},llama:{len:.06,axis:'z',anims:{idle:['Idle',4]}},wolf:{len:.056,axis:'z',anims:{walk:['Walking',8],idle:['Idle',2]}},
@@ -284,14 +286,19 @@ function drawFolkModel(w,gy){const name=folkModel(w);if(!modelOn(name)||(typeof 
 
 /* ---------- ships: a real hull for galleys, galleons and liners ---------- */
 const SHIP_GEO_CACHE={};
+/* where a ship's funnels are, found by their paint: the top of each run of vertices in that colour along its length (smoke rises from there) */
+function funnelTops(geo,test){const P=geo.attributes.position,C=geo.attributes.color,pts=[],out=[];for(let i=0;i<P.count;i++)if(test(C.getX(i),C.getY(i),C.getZ(i)))pts.push([P.getX(i),P.getY(i)]);
+  pts.sort((p,q)=>p[0]-q[0]);for(const p of pts){const o=out[out.length-1];if(o&&p[0]-o.x1<.04){o.x1=p[0];o.s+=p[0];o.n++;o.y=Math.max(o.y,p[1])}else out.push({x1:p[0],s:p[0],n:1,y:p[1]})}
+  let top=0;for(const o of out)top=Math.max(top,o.y);return out.filter(o=>o.n>8&&o.y>top*.8).map(o=>[o.s/o.n,o.y+.015])}
 function shipModelFor(era,kind){if(kind==='viking')return 'viking_boat';if(era<=2)return 'viking_boat';if(era<=4)return 'sail_ship';if(kind==='pirate')return null;
-  if(era<=6&&kind==='war')return modelOn('liner')?'warship':null;
-  /* steamers and bulk carriers in the industrial age; container ships and bulk carriers, and now and then a cruise ship, in the modern one */
+  /* a dreadnought for every navy of the steam and modern ages; the old grey liner only until it has loaded */
+  if(era<=6&&kind==='war')return modelOn('battleship')?'battleship':modelOn('liner')?'warship':null;
+  if(era===5)return modelOn('titanic')?'titanic':'liner';
+  /* container ships and bulk carriers, and now and then a cruise ship, in the modern one */
   const any=a=>{const o=a.filter(modelOn);return o.length?o[(Math.random()*o.length)|0]:null};
-  if(era===5)return any(['steamer_a','steamer_b','bulk_ship','steamer_a'])||'liner';
-  if(era===6)return (Math.random()<.3&&modelOn('cruiseship')?'cruiseship':any(['container_ship','bulk_ship','container_ship']))||'liner';return null}
+  if(era===6)return (Math.random()<.3&&modelOn('cruiseship')?'cruiseship':any(['container_big']))||'liner';return null}
 /* how deep a model hull sits: down to the top of its red bottom paint where it has one (the paint marks the waterline), else about 4.5% of its length */
-function shipDraft(geo){if(geo.userData.draft!=null)return geo.userData.draft;geo.computeBoundingBox();const bb=geo.boundingBox,P=geo.attributes.position,C=geo.attributes.color,H=bb.max.y-bb.min.y;let top=-1,lo=1e9,k0=-1,hi=0,hiK=0;
+function shipDraft(geo){if(geo.userData.draft!=null)return geo.userData.draft;const wl=(MODEL_DEFS[geo.userData.name]||{}).wl;if(wl)return geo.userData.draft=wl;geo.computeBoundingBox();const bb=geo.boundingBox,P=geo.attributes.position,C=geo.attributes.color,H=bb.max.y-bb.min.y;let top=-1,lo=1e9,k0=-1,hi=0,hiK=0;
   /* the paint at the keel (red antifouling, a dark or grey band) marks the waterline where it stops low on the hull; a hull one colour up its side
      (most of the slice just above the bottom quarter still keel-coloured) gets about 4.5% of its length */
   if(C){for(let i=0;i<P.count;i++)if(P.getY(i)<lo){lo=P.getY(i);k0=i}
@@ -310,7 +317,7 @@ function bowForward(geo){if(geo.userData.bow)return;geo.userData.bow=1;geo.compu
   for(let i=0;i<P.count;i++){if(P.getY(i)>bb.min.y+H*.3)continue;const x=P.getX(i),z=Math.abs(P.getZ(i));if(x>bb.max.x-L*.08)f=Math.max(f,z);else if(x<bb.min.x+L*.08)b=Math.max(b,z)}
   if(f>b*1.25){geo.rotateY(Math.PI);geo.computeBoundingBox();for(const k in SHIP_GEO_CACHE)if(k.startsWith(geo.userData.name+'|'))delete SHIP_GEO_CACHE[k];WARSHIP_GEO=geo===MDL.geo.liner?null:WARSHIP_GEO}}
 function modelShip(era,kind,color,nflag){let name=shipModelFor(era,kind);if(!name||(name!=='warship'&&!modelOn(name)))return null;const war=name==='warship';if(war)name='liner';
-  MDL.geo[name].userData.name=name;bowForward(MDL.geo[name]);
+  MDL.geo[name].userData.name=name;bowForward(MDL.geo[name]);if(name==='titanic'&&!MDL.geo[name].userData.funnels)MDL.geo[name].userData.funnels=funnelTops(MDL.geo[name],(r,g,b)=>r>.9&&g>.6&&g<.9&&b<.3);
   const g=new THREE.Group(),mats=[];g.userData.mats=mats;const pir=kind==='pirate';
   const sail=pir?0x1a1a1a:kind==='viking'?0xa8322a:kind==='war'?(()=>{const a=new THREE.Color(0xf2ead8),b=new THREE.Color(color);return a.lerp(b,.3).getHex()})():null;
   const m=new THREE.Mesh(war?warshipGeo():shipGeoVariant(name,sail),SHIP_MODEL_MAT);m.castShadow=true;g.add(m);
@@ -323,7 +330,7 @@ function modelShip(era,kind,color,nflag){let name=shipModelFor(era,kind);if(!nam
     const px=bb.min.x+(bb.max.x-bb.min.x)*.06,ph=bb.max.y*.42,pole=new THREE.Mesh(SG.cyl,SM.wood);pole.scale.set(.0035,ph,.0035);pole.position.set(px,bb.max.y*.12+ph/2,0);g.add(pole);
     const f=new THREE.Mesh(SG.sail,fm);const w=.03;f.scale.set(w,w*.62,1);f.position.set(px-w*.55,bb.max.y*.12+ph-.004,0);f.userData.flag=true;g.add(f)}
   /* the models are cut with the keel at the surface: sink the hull to a waterline, about 4.5% of the ship's length */
-  {const geo=war?MDL.geo.liner:MDL.geo[name];for(const ch of g.children)ch.position.y-=shipDraft(geo);shipFoam(g,geo)}
+  {const geo=war?MDL.geo.liner:MDL.geo[name];const dr=shipDraft(geo);for(const ch of g.children)ch.position.y-=dr;shipFoam(g,geo);if(geo.userData.funnels)g.userData.funnels=geo.userData.funnels.map(f=>new THREE.Vector3(f[0],f[1]-dr,0))}
   return g}
 /* white water where the hull meets the sea: a collar round the waterline, and a bow wave with a V of wake and churned wash behind
    (the wake only while under way); both ride the waves with the ship */
@@ -482,7 +489,7 @@ const lodDist=()=>(settings.power==='saver'?6.5:settings.power==='max'?13:settin
 function modelEras(n){
   if(n==='dragon')return typeof GODW!=='undefined'&&GODW.monsters&&GODW.monsters.some(m=>m.kind==='dragon')?[0,7]:[99,99];/* loaded only once a dragon is about */
   if(/^(rw_|cow|horse|sheep|pig|male_|female_|knight|tree_|bush_|rock_|zebra|llama|wolf|dolphin|shark|whale|manta|fish|deer|stag|fox|donkey)/.test(n))return [0,7];
-  if(n==='viking_boat')return [0,3];if(n==='sail_ship'||n==='boatwsail')return [2,5];if(n==='cruiseship')return [6,7];if(/^steamer_/.test(n))return [5,5];if(n==='bulk_ship')return [5,6];if(n==='container_ship')return [6,7];if(/plane/.test(n))return [5,7];if(/^tank/.test(n))return [5,6];
+  if(n==='viking_boat')return [0,3];if(n==='sail_ship'||n==='boatwsail')return [2,5];if(n==='cruiseship')return [6,7];if(n==='container_big')return [6,7];if(n==='titanic')return [5,5];if(n==='battleship')return [5,6];if(/plane/.test(n))return [5,7];if(/^tank/.test(n))return [5,6];
   if(/^(egypt|japan|maya|pantheon)/.test(n))return [1,3];if(n==='torii')return [1,4];if(/^c_/.test(n))return [3,4];if(n==='med_house')return [3,6];if(/^mv_/.test(n))return [3,4];if(/^rts_/.test(n))return [2,4];
   if(/^town|^cottage/.test(n))return [4,5];if(/^farm_/.test(n))return [4,6];if(/^(sub_house|flat|shop|hospital|bank|dt_)/.test(n))return [6,6];
   if(/^(car\d|suv|sports|taxi|cop|bus|schoolbus|loco|hs_|cargo)/.test(n))return [5,6];if(/^fut_|^ship_/.test(n))return [7,7];if(n==='liner')return [5,6];return [0,7]}

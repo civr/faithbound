@@ -42,5 +42,10 @@ Wild animals (added Nov 2026):
 - dragon.glb — "Cethiel's Dragon 3D" by Drummyfish and Cethiel, CC0 1.0 (public domain), https://opengameart.org/content/cethiels-dragon-3d. Converted from Collada with its idle, walk and attack animations; the texture's colours baked into vertex colours.
 
 ## Watercraft Kit (Kenney) — CC0
-steamer_a.glb (ship-ocean-liner-small), steamer_b.glb (ship-ocean-liner), bulk_ship.glb (ship-cargo-b), container_ship.glb (ship-cargo-a).
+(bulk_ship and container_ship, ship-cargo-b and ship-cargo-a, were used until replaced by the Poly Pizza ships below.)
 Source: https://kenney.nl/assets/watercraft-kit — CC0 1.0. Colours baked from the kit's colormap into vertex colours.
+
+Ships from Poly Pizza (flattened to one mesh with the material colours baked into vertex colours, the Titanic simplified to about 2% of its triangles):
+- titanic.glb: "Titanic" by LEDEGENERE, CC-BY, https://poly.pizza/m/2vKA7JD0JU
+- battleship.glb: "low poly battleship" by angelo raffaele Catalano, CC-BY, https://poly.pizza/m/cqV6mUkn7Ow
+- container_big.glb: "Container Ship" by Alex Safayan, CC-BY, https://poly.pizza/m/3AmDGcCu6Ll

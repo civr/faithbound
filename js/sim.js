@@ -560,6 +560,7 @@ function updateShips(dy,dt,now){
     {/* ride the same swell the sea shader draws, so hulls neither sink into the waves nor float above them */const T=waterU.uTime.value,wa=s.x*1.7+T*1.1,wb=s.z*1.4+T*1.35,deep=clamp((waterY-groundY(s.x,s.z))*2,0,1);
       if(ROUND&&Math.abs(s.x)>W/2){const sh=W*Math.sign(s.x);s.x-=sh;if(s.wp)s.wp=s.wp.map(p=>[p[0]-sh,p[1]])}s.g.position.set(nearX(s.x,camT.x),seaY(s.x,s.z)+(s.era>=7?.06:0)-(s.sub?.03:0),s.z);const sf=typeof stormAt==='function'?stormAt(s.x,s.z):0,rk=1+sf*(s.era>=6?2:5);/* tossed about in a storm */s.g.rotation.x=Math.cos(wa)*.05*deep*rk+(s.lean||0)+sf*Math.sin(T*2.9+s.x*3.3)*.06*deep;s.g.rotation.z=-Math.sin(wb)*.04*deep*rk}
     if(s.g.userData.wake)s.g.userData.wake.visible=dy>0&&!(s.dock&&s.dock.moored);
+    if(s.g.userData.funnels&&s.g.visible&&(s.smokeT=(s.smokeT||0)+dt)>.35){s.smokeT=0;for(const f of s.g.userData.funnels){const v=s.g.localToWorld(f.clone());emit('smoke',v.x,v.y,v.z,0,0)}}/* coal smoke from the funnels */
     if(dy>0&&!(s.dock&&s.dock.moored)){s.foamT+=dt;if(s.foamT>.12){s.foamT=0;const a=s.g.rotation.y,bk=s.g.userData.len?s.g.userData.len*.55:.2;{const fx=s.x-Math.cos(a)*bk,fz=s.z+Math.sin(a)*bk;emit('foam',fx,seaY(fx,fz)+.003,fz,0,0)}}
       if(s.era===5&&rng()<dt*3)emit('dark',s.x,waterY+.2,s.z)}
     if(s.kind!=='ghost')s.g.visible=Math.hypot(s.x-camT.x,s.z-camT.z)<Math.max(6,camDist*1.8+2);/* far out of sight: not drawn */

@@ -90,7 +90,7 @@ function shipFloatHook(m){const prev=m.onBeforeCompile;m.onBeforeCompile=functio
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform sampler2D uFlD,uFlO0,uFlO1;uniform vec2 uFlM;uniform float uFlOn,uFlE;uniform vec4 uFlL;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
   if(uFlOn>.5){vec2 ip=modelMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
-    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(modelMatrix[1].xyz),1e-4);}`)};
+    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y*(1.-smoothstep(uFlL.y*8.,uFlL.y*20.,length(cameraPosition-vec3(ip.x,0.,ip.y)))))*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(modelMatrix[1].xyz),1e-4);}`)};
   m.customProgramCacheKey=()=>'shipfloat'+(prev?m.uuid:'');m.needsUpdate=true}
 /* the same for many small boats drawn as copies (fishing boats): the live waves are added at each copy's own position */
 function instFloatHook(m){const prev=m.onBeforeCompile;m.onBeforeCompile=function(sh,r){if(prev)prev.call(this,sh,r);floatBind();Object.assign(sh.uniforms,FLOATU);
@@ -98,7 +98,7 @@ function instFloatHook(m){const prev=m.onBeforeCompile;m.onBeforeCompile=functio
       .replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING
   if(uFlOn>.5){vec2 ip=instanceMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
-    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
+    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y*(1.-smoothstep(uFlL.y*8.,uFlL.y*20.,length(cameraPosition-vec3(ip.x,0.,ip.y)))))*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
 #endif`)};
   m.customProgramCacheKey=()=>'instfloat'+m.uuid;m.needsUpdate=true}
 /* the depth map and the live sea: bound when a floating material is compiled, kept current each frame */
@@ -2133,7 +2133,7 @@ const figMat=stdMat({roughness:.8});
 #endif`).replace('#include <begin_vertex>',`#include <begin_vertex>
 #ifdef USE_INSTANCING_COLOR
   if(instanceColor.x>4.&&uFlOn>.5){vec2 ip=instanceMatrix[3].xz;float dep=texture2D(uFlD,(ip+uFlM*.5)/uFlM).a*.5;
-    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y)*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
+    float hh=(texture2D(uFlO0,ip/uFlL.x).y+texture2D(uFlO1,ip/uFlL.y).y*(1.-smoothstep(uFlL.y*8.,uFlL.y*20.,length(cameraPosition-vec3(ip.x,0.,ip.y)))))*uFlE*smoothstep(0.,.25,dep);transformed.y+=hh/max(length(instanceMatrix[1].xyz),1e-4);}
 #endif`)};figMat.customProgramCacheKey=()=>'figfloat'}
 const limbCyl=(t,b)=>{const g=new THREE.CylinderGeometry(t,b,1,7);g.translate(0,-.5,0);return g};
 kit('pLeg',limbCyl(.5,.42),figMat,5200,false);kit('pArm',limbCyl(.5,.4),figMat,5200,false);kit('pShin',limbCyl(.44,.36),figMat,5200,false);
