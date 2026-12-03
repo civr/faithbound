@@ -209,7 +209,7 @@ function otherDwelling(cu,x,y,z,rot,e,hk,k,core){const r=hash(hk*17.3+k*.61),yy=
   if(cu==='africa'&&e>=3&&e<=4&&r<.22)return addB('rts_h6',x,yy,z,.1,.09,rot,0xe8c4a0);
   if((cu==='nordic'||cu==='east')&&e>=2&&e<=3&&r<.2)return addB('rts_h5',x,yy,z,.1,.09,rot,0xffffff);
   return false}
-function modelDwelling(n,x,y,z,rot,e,hk,k,core){if((typeof MCTX!=='undefined'&&MCTX&&MCTX.lagoon)||settings.models===false)return false;const cu=n?cultOf(n):'west';if(cu!=='west'&&cu!=='nordic')return otherDwelling(cu,x,y,z,rot,e,hk,k,core);
+function modelDwelling(n,x,y,z,rot,e,hk,k,core){if((typeof MCTX!=='undefined'&&MCTX&&MCTX.lagoon)||settings.models===false)return false;const cu=n?cultOf(n):'west';if(cu!=='west'&&cu!=='nordic'&&e<6)return otherDwelling(cu,x,y,z,rot,e,hk,k,core);/* modern homes look alike everywhere */
   const w=Math.max(.09,Math.min(.15,(MCTX&&MCTX.w)||.12)),r=hash(hk*13.7+k*.37),tint=pickH(HOUSE_TINT,r*3.1),yy=y-.012;
   /* a medieval town: houses of plaster and timber, an inn and a smithy near the market, a bell tower at its heart, a mill on the edge */
   const village=()=>{if(core>.86&&r<.07&&sOn('mv_bell'))return addB('mv_bell',x,yy,z,.08,.08,rot,tint);if(core<.18&&r<.05&&sOn('mv_mill'))return addB('mv_mill',x,yy,z,.12,.12,rot,tint);
@@ -221,6 +221,11 @@ function modelDwelling(n,x,y,z,rot,e,hk,k,core){if((typeof MCTX!=='undefined'&&M
   if(e===6){if(core<.42)return addB(pickH(['sub_house1','sub_house2','sub_house3','sub_house4','sub_house5'],r),x,yy,z,w*.95,w*.85,rot,tint);
     if(core<.62&&r<.45)return addB(pickH(['flat1','flat2','shop','flat1'],r),x,yy,z,w*.85,w*.8,rot,tint);return false}
   return false}
+/* the terraced rows of modern and future cities: blocks of flats and shops, and in the future long white halls, instead of plain boxes */
+{const _th=terraceHouse;terraceHouse=function(n,sl,y,e,hk){if(settings.models!==false&&!(MCTX&&MCTX.lagoon)&&e>=6){const r=hash(hk*19.7+3),yy=y-.012;
+    if(e===6&&addB(pickH(sl.core>.5?['flat1','flat2','flat1','shop']:['flat2','shop','flat1'],r),sl.x,yy,sl.z,sl.w*1.02,sl.d,sl.rot,pickH(HOUSE_TINT,r*3.1)))return;
+    if(e>=7&&n&&addB(pickH(['fut_long','fut_base','fut_long','fut_open'],r),sl.x,yy,sl.z,sl.w*1.02,sl.d,sl.rot,new THREE.Color(0xffffff).lerp(new THREE.Color(n.color),.14).getHex()))return}
+  return _th.apply(this,arguments)}}
 {const _dw=dwelling;dwelling=function(n,x,y,z,rot,e,hk,k,core){if(modelDwelling(n,x,y,z,rot,e,hk,k||0,core||0))return;return _dw.apply(this,arguments)}}
 /* great temples for the old capitals: a stepped Maya pyramid, an Egyptian temple, a Japanese temple hall and a Roman pantheon */
 function modelLandmark(n,x,y,z,e,nc){const cu=cultOf(n);let m=null,w=.42;
@@ -240,9 +245,10 @@ function modelCastle(n,x,y,z,e,nc){if(!['c_large','c_tallwall','c_gate','c_small
   add('cyl',x-.02,y+.36,z-.06,.005,.12,.005,0,0x5a4632);add('box',x,y+.45,z-.06,.04,.024,.003,0,nc);return true}
 {const _ca=castle;castle=function(n,x,y,z,e,nc){if(cultOf(n)==='west'&&settings.models!==false&&modelCastle(n,x,y,z,e,nc))return;return _ca.apply(this,arguments)}}
 /* future towns: white domes, ring habitats and long halls between the glass towers, tinted towards the people's colour */
-function modelFuture(n,x,y,z,rot,hk,core,fw){if(core>.84||!sOn('fut_house'))return false;const r=hash(hk*29.1+3),w=Math.min(fw||.12,.13),c=new THREE.Color(0xffffff).lerp(new THREE.Color(n.color),.14).getHex(),yy=y-.014;
-  if(core<.45)return addB(pickH(['fut_house','fut_cyl','fut_open','fut_dome','fut_house'],r),x,yy,z,w*.9,w*.9,rot,c);
-  if(r<.55)return addB(pickH(['fut_long','fut_base','fut_tower','fut_dome'],r),x,yy,z,w,w*.9,rot,c);return false}
+function modelFuture(n,x,y,z,rot,hk,core,fw){if(core>.84||!sOn('fut_tower'))return false;const r=hash(hk*29.1+3),w=Math.min(fw||.12,.13),c=new THREE.Color(0xffffff).lerp(new THREE.Color(n.color),.14).getHex(),yy=y-.014;
+  /* the domes and pods read as white boulders from above: homes are the stepped garden blocks, open frames and long halls */
+  if(core<.45)return addB(pickH(['fut_tower','fut_open','fut_long','fut_tower'],r),x,yy,z,w*.9,w*.9,rot,c);
+  if(r<.7)return addB(pickH(['fut_long','fut_base','fut_tower','fut_open'],r),x,yy,z,w,w*.9,rot,c);return false}
 {const _fb=futureBuilding;futureBuilding=function(n,x,y,z,rot,hk,core,fw){if(settings.models!==false&&modelFuture(n,x,y,z,rot,hk,core,fw))return;return _fb.apply(this,arguments)}}
 /* a farmstead of real barns: a red barn in the Age of Sail, silos and a wind pump in the Industrial age, big barns and grain silos in the Modern age */
 function farmModel(n,i,j,fx,gy,fz,rot,e){if(!sOn('farm_barn')||!sOn('farm_silo'))return false;const cu=cultOf(n),western=cu==='west'||cu==='nordic';if(!western&&e<6)return false;

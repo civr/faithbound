@@ -133,7 +133,7 @@ function huntable(hd){return !hd.hunted&&hd.m.length&&!(FAUNA[hd.kind]&&FAUNA[hd
 function gameNearTown(){let best=null,bd=camDist*1.1+2;for(const n of nations){if(!n.alive||n.era>5)continue;for(const c of n.cities){const d=Math.hypot(wx(c.x)-camT.x,wz(c.y)-camT.z);if(d<bd){bd=d;best=c}}}
   if(!best)return;const X=wx(best.x),Z=wz(best.y);if(wildHerds.some(h=>huntable(h)&&Math.hypot(h.x-X,h.z-Z)<HUNT_R))return;
   for(let t=0;t<24;t++){const a=rng()*6.283,d=1+rng()*1.6,x=X+Math.cos(a)*d,z=Z+Math.sin(a)*d,i=tileAt(x,z);if(i<0||isWater(i)||occupied.has(i)||fieldTiles.has(i))continue;
-    if(typeof seenTile==='function'&&!seenTile(i))continue;if(GAME&&rng()>.35+.65*GAME[i])continue;
+    if(typeof seenTile==='function'&&!seenTile(i))continue;if(GAME&&rng()>.35+.65*GAME[i])continue;if(inTown(x,z))continue;
     const kind=faunaPick(i,z);if(!kind||TAME_K.includes(kind)||(FAUNA[kind]&&(FAUNA[kind].pred||!FAUNA_REAL[kind])))continue;
     const F=FAUNA[kind],cnt=F?F.herd[0]+((rng()*(F.herd[1]-F.herd[0]+1))|0):5+((rng()*4)|0),spread=F?Math.min(.6,.18+F.body[0]*2.6):.4,m=[];
     for(let k=0;k<Math.max(3,cnt);k++)m.push({dx:(rng()-.5)*spread,dz:(rng()-.5)*spread,a:rng()*6.28,ph:rng()*6.28,young:F&&k>1&&rng()<.25});

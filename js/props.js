@@ -827,6 +827,25 @@ function townInfill(n,plan,cx,cz,HP,i0,KO,lanes){const ds=HP.map(h=>Math.hypot(h
     else if(r<.8){for(let q=0;q<2;q++){const a=hv*6+q*2.1,bx=x+Math.cos(a)*.02,bz=z+Math.sin(a)*.02;greenAdd('bush',bx,groundY(bx,bz)-.01,bz,.22+q*.04,.19+q*.04,.22+q*.04,a,q%2?0x44622e:0x50703a)}}
     else if(r<.94){const rot=hash(hv*2.2)*3.14;add('bed',x,y-.004,z,.07,.008,.05,rot,0xe0d0c0);bareRect(x,z,rot,.075,.055)}
     else{add('hay',x,y,z,.04,.045,.04,0,0xe8d8a8)}}}
+/* a modern or future city has no empty lawns between its streets: every open spot in the built-up area takes a building facing the
+   nearest street, a car park (modern), or now and then a small park; capped so the biggest cities stay affordable */
+function modernInfill(n,plan,cx,cz,HP,i0,KO,lanes,e,cap){if(HP.length<6)return;const ds=HP.map(h=>Math.hypot(h[0]-cx,h[1]-cz)).sort((a,b)=>a-b),RT=ds[Math.floor(ds.length*.9)]+.04,st=.11;
+  const SP=[];for(const s of plan.streets.concat(lanes||[]))for(const q of s.pts)SP.push(q);
+  const C=.2,grid=(L,ext)=>{const G=new Map();for(const q of L){const r=ext?ext(q):0,x0=Math.floor((q[0]-r)/C),x1=Math.floor((q[0]+r)/C),z0=Math.floor((q[1]-r)/C),z1=Math.floor((q[1]+r)/C);
+      for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++){const k=a*73856093^b*19349663;let A=G.get(k);if(!A)G.set(k,A=[]);A.push(q)}}return G},
+    GS=grid(SP,()=>.07),EMPTY=[],near=(G,x,z)=>G.get(Math.floor(x/C)*73856093^Math.floor(z/C)*19349663)||EMPTY;
+  let left=cap?240:90,k=9000;
+  for(let gx=-RT;gx<=RT&&left>0;gx+=st)for(let gz=-RT;gz<=RT&&left>0;gz+=st){const hv=hash(i0*5.3+gx*97.1+gz*53.7),x=cx+gx+(hash(hv*9.1)-.5)*.03,z=cz+gz+(hash(hv*5.3)-.5)*.03,d=Math.hypot(x-cx,z-cz);
+    if(d>RT||d<plan.pr+.1)continue;const t=tileAt(x,z);if(t<0||isWater(t)||owner[t]!==n.id||fieldTiles.has(t)||riverNear(x,z,.07))continue;
+    let mn=1e9,mx=-1e9;for(const [u,v] of [[0,0],[.05,0],[-.05,0],[0,.05],[0,-.05]]){const yy=groundY(x+u,z+v);mn=Math.min(mn,yy);mx=Math.max(mx,yy)}if(mx-mn>.04||mn<waterY+.02)continue;
+    if(HP.some(h=>Math.hypot(h[0]-x,h[1]-z)<h[2]+.05))continue;if(KO&&KO.some(q=>Math.hypot(x-q[0],z-q[1])<q[2]+.05))continue;
+    /* face the nearest street, and keep off it */
+    let bq=null,bd=1e9;for(const q of near(GS,x,z)){const dd=Math.hypot(q[0]-x,q[1]-z);if(dd<bd){bd=dd;bq=q}}if(bd<.06)continue;
+    const rot=bq?Math.atan2(bq[0]-x,bq[1]-z):hv*6.28,core=clamp(1-d/(RT+.2),0,1),r=hash(hv*3.3);
+    if(r<.1){/* a small park: trees round a lawn */for(let q=0;q<3;q++){const a=hv*6+q*2.1,bx=x+Math.cos(a)*.03,bz=z+Math.sin(a)*.03;greenAdd(natKit('broad',hv+q),bx,groundY(bx,bz)-.01,bz,.15,.17,.15,a,e>=7?0x6fae58:0x4e7a36)}HP.push([x,z,.06]);left--;continue}
+    if(e===6&&r<.22){/* a car park: tarmac, painted bays and a few cars */if(!solid(()=>{add('box',x,mx-.004,z,.1,.008,.08,rot,0x4a4c50);for(let q=-1;q<=1;q++)P('box',x,mx+.0045,z,rot,q*.03,0,0,.002,.001,.05,0xe8e8e0);
+        for(let q=0;q<2;q++)if(hash(hv*7+q)<.7)P('box',x,mx+.004,z,rot,(q?.015:-.015),(q?.012:-.012),0,.014,.01,.024,[0xb83a32,0x2a4a8a,0xe8e8e8,0x3a3a3a,0xc8a030][(hash(hv*11+q)*5)|0])},x,z,rot,false))continue;HP.push([x,z,.07]);left--;continue}
+    const hk=hash(i0*3.7+k*13.1);if(!solid(()=>dwelling(n,x,mx,z,rot,e,hk,k++,core),x,z,rot,false))continue;HP.push([x,z,.07]);left--}}
 /* the small things that make a street homely: flower boxes under the front windows or a bed of flowers by the door, barrels and
    crates, a bench by the wall, and from the Middle Ages a lantern beside the door that glows warm at night */
 const COZY_FL=[0xd8504a,0xf0c040,0xf0ecf4,0xd070b0,0xf08a40,0x9a6ad0,0xe84a6a];
@@ -1337,7 +1356,7 @@ function townPlan(n,c,cap,e){
     const huts=[[cx+.09,cz]];for(let k=0;k<70;k++){const b=huts[(R_()*huts.length)|0],a=R_()*6.283,d=.085+R_()*.05,x=b[0]+Math.cos(a)*d,z=b[1]+Math.sin(a)*d;
       if(Math.hypot(x-cx,z-cz)<.07||badH(x,z,.04)||!free(x,z,.04))continue;mark(x,z,.04);huts.push([x,z]);{const hr=R_()*6.283;slots.push({x,z,rot:hr,w:.1,d:.1,core:0,st:-1,at:0,fx:x+Math.sin(hr)*.075,fz:z+Math.cos(hr)*.075,dd:Math.hypot(x-cx,z-cz)+R_()*.15})}}
     slots.sort((a,b)=>a.dd-b.dd);return c._plan={key,streets,slots,pr}}
-  if(mb)return c._plan=organicMetro(c,cap,e,mb,key,R_,cx,cz,pr,bad,free,mark);
+  if(mb)return c._plan=(e>=6?metroPlan:organicMetro)(c,cap,e,mb,key,R_,cx,cz,pr,bad,free,mark);/* modern and future cities are laid out on a street grid */
   const straight=band>=2?.65:1,len=gf*(cap?2.1:1.4)*(e>=3&&e<=4?(cap?1.15:.85):1)*(band>=2?1.25:1)*(band===3?1.4:1)*Math.sqrt(clamp(W/112,.6,1.4));
   const walk=(x,z,h,L,main)=>{const pts=[[x,z,0]],step=.06;let d=0;
     const gy=(x,z)=>lag?Math.max(groundY(x,z),waterY):groundY(x,z);/* in a lagoon the canals are as flat as streets */
@@ -1484,7 +1503,7 @@ function metroPlan(c,cap,e,MR,key,R_,cx,cz,pr,bad,free,mark){const streets=[],sl
     for(const [du,dv,w] of spots){const u=u0+du*inner,v=v0+dv*inner,[x,z]=toW(u,v);if(bad(x,z)||riverNear(x,z,w*.45+.015)||!free(x,z,w*.45))continue;mark(x,z,w*.45);
       const fu=Math.abs(du)>=Math.abs(dv)?Math.sign(du||1):0,fv=fu?0:Math.sign(dv||1),rot=Math.atan2(fu*ca-fv*sa,fu*sa+fv*ca);
       slots.push({x,z,rot,w,d:w,pd:0,pw:0,core,st:-1,at:0,fx:x,fz:z,dd:dist+R_()*.1,metro:1})}}
-  slots.sort((a,b)=>a.dd-b.dd);return {key,streets,slots,pr,metro:MR}}
+  slots.sort((a,b)=>a.dd-b.dd);return {key,streets,slots,pr,metro:MR,grid:1}}
 /* towns are cached: a town whose look has not changed is replayed from its recorded instances instead of rebuilt */
 const CITYCACHE=new WeakMap();let setsPatched=false;
 /* the last couple of versions of each town are kept too: a town the camera passes back and forth (near, far, near) is replayed, not rebuilt each time */
@@ -1590,7 +1609,7 @@ function buildCity(n,c,ci,e,gold,lvl){{const i0=c.y*W+c.x,cap=ci===0,ox=wx(c.x),
       if(c.dike)dikeRing(c,cx,cz);
       if(c.mayor&&typeof mayorBuild==='function')try{mayorBuild(n,c,cx,cz,e,cap,KO,dryOff,i0)}catch(err){console.warn('mayor build',err)}
       MCTX={lvl,cap,tall:[],w:.12,cu:cultOf(n),n};const lagoon=isLagoon(n,c,e);MCTX.lagoon=lagoon;const plan=townPlan(n,c,cap,e),slots=plan.slots,reach=new Map(),youth=cap?1:townGrowth(c);const count=Math.round(youth*(plan.metro?Math.min(slots.length,cap?2800:1300):Math.round(((cap?6:3)+Math.min(TOWN_MAX,townLevel(n,cap)+(gold?1.5:0))*(cap?3.6:2.3))*(e>=3&&e<=4?(cap?3.4:3.2):e>=1&&e<=5?1.7:e>=6?2.3:1.2)*clamp(W/112,.6,1.4)*(cap?.85:.7))));/* towns a size the land can carry: smaller than before, the capital most of all stays big */
-      if(plan.metro)plan.streets.forEach((st,si)=>{if(st.main&&st.base<=plan.pr+.01)reach.set(si,.5)});let k=0,placed=0;const HP=[];CUR_GREEN=c._green=[];c._poi={pts:[],plaza:[cx,cz],r:plan.pr};c._doors=[];
+      if(plan.grid)plan.streets.forEach((st,si)=>reach.set(si,1e9));/* a street grid is laid out whole */else if(plan.metro)plan.streets.forEach((st,si)=>{if(st.main&&st.base<=plan.pr+.01)reach.set(si,.5)});let k=0,placed=0;const HP=[];CUR_GREEN=c._green=[];c._poi={pts:[],plaza:[cx,cz],r:plan.pr};c._doors=[];
       const far=Math.hypot(cx-camT.x,cz-camT.z)>camDist*1.3+2.5;MCTX.far=far;
       /* a town is built as a packed walled city only once it is big enough to have raised its wall and holds the ground inside it;
          a young town or one squeezed against a border grows plot by plot along its streets instead */
@@ -1651,6 +1670,7 @@ function buildCity(n,c,ci,e,gold,lvl){{const i0=c.y*W+c.x,cap=ci===0,ox=wx(c.x),
       /* how far the houses reach: orchards and plantations are laid out beyond it */
       {const ds=HP.map(h=>Math.hypot(h[0]-cx,h[1]-cz)+h[2]).sort((a,b)=>a-b);c._townR=Math.max(plan.pr,plan.wallR>.3?plan.wallR+.06:0,ds.length?ds[Math.floor(ds.length*.9)]:0)}
       if((LK.pixel||plan.wallR>.3)&&e>=1&&e<=4&&!plan.metro&&!lagoon&&HP.length>4)townInfill(n,plan,cx,cz,HP,i0,KO,lanes);
+      if(e>=6&&!lagoon&&!far)modernInfill(n,plan,cx,cz,HP,i0,KO,lanes,e,cap);
       if(e===7&&typeof windTurbine==='function'){/* wind turbines on the open ground beyond the town */const R2=(plan.metro||(cap?1.1:.7))+.45;for(let k=0;k<(cap?5:3);k++){const a=hash(i0*3.1+k)*6.283,x=cx+Math.cos(a)*R2,z=cz+Math.sin(a)*R2,t=tileAt(x,z);if(t<0||isWater(t)||owner[t]!==n.id)continue;windTurbine(x,groundY(x,z),z,.34,hash(i0)*6.28)}}
       if(MCTX.fac>0){/* smog: a brown haze hangs over the mill towns */const R_=(plan.metro||(cap?1.1:.7))*1.05+.3;add('smog',cx,cy+.05,cz,R_*2,.3+MCTX.fac*.02,R_*2,0,0x6a5a48);
         const fa=hash(i0*2.7)*6.283;add('smog',cx+Math.cos(fa)*R_*.45,cy+.08,cz+Math.sin(fa)*R_*.45,R_*1.1,.36,R_*1.1,0,0x4a4038)}

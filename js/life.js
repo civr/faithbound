@@ -117,7 +117,9 @@ function tradeTrainAt(c){let lo=0,hi=c.acc.length-1;while(lo<hi-1){const m=(lo+h
 
 /* ---------- animals, birds, seaWhales and fishing boats near the camera ---------- */
 let wildHerds=[],birdFlocks=[],seaWhales=[],lifeT=0;
+function inTown(x,z){for(const n of nations)if(n.alive)for(const c of n.cities){const dx=wx(c.x)-x,dz=wz(c.y)-z,r=(c._townR||.4)+.12;if(dx*dx+dz*dz<r*r)return true}return false}
 function spawnHerd(){for(let t=0;t<30;t++){const x=camT.x+(rng()-.5)*(camDist*1.8+6),z=camT.z+(rng()-.5)*(camDist*1.2+5),i=tileAt(x,z);if(i<0||isWater(i)||occupied.has(i)||fieldTiles.has(i))continue;const b=biome[i];if(!(b===4||b===5||b===8||b===9||b===7))continue;
+    if(inTown(x,z))continue;/* no flocks grazing between the houses */
     const n=owner[i]>=0?nations[owner[i]]:null,tame=n&&n.era>=1&&b!==5&&rng()<.6;const kind=b===9?'reindeer':b===7?'camel':b===8?(tame?'cattle':'zebra'):tame?(rng()<.5?'sheep':'cattle'):'deer';
     const m=[];for(let k=0;k<5+((rng()*6)|0);k++)m.push({dx:(rng()-.5)*.4,dz:(rng()-.5)*.4,a:rng()*6.28,ph:rng()*6.28});wildHerds.push({x,z,kind,m,t:0,vx:(rng()-.5)*.02,vz:(rng()-.5)*.02});return}}
 const BEAST={deer:[0x8a5a34,.024,.014],reindeer:[0x8a7a68,.024,.015],camel:[0xc8a060,.028,.02],zebra:[0xe8e4dc,.026,.016],sheep:[0xf0ece2,.02,.012],cattle:[0x6a4a30,.028,.016]};
