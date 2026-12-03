@@ -117,7 +117,7 @@ Object.assign(SMODEL,Object.fromEntries(['ru_wall','ru_broken','ru_double','ru_a
 Object.assign(SMODEL,{c_large:{k:'build',unit:1,max:400},c_round:{k:'build',unit:1,max:400},c_tallwall:{k:'build',unit:1,max:3000},c_gate:{k:'build',unit:1,max:300},c_small:{k:'build',unit:1,max:300},
   mv_house1:{k:'build',unit:1,max:1500,win:['windows']},mv_house2:{k:'build',unit:1,max:1500},mv_house3:{k:'build',unit:1,max:1500},mv_house4:{k:'build',unit:1,max:1500},mv_inn:{k:'build',unit:1,max:600},mv_smith:{k:'build',unit:1,max:600},mv_bell:{k:'build',unit:1,max:200},mv_mill:{k:'build',unit:1,max:200},
   rts_h4:{k:'build',unit:1,max:2000},rts_h5:{k:'build',unit:1,max:2000},rts_h6:{k:'build',unit:1,max:2500},torii:{k:'build',unit:1,max:100},
-  dt_large:{k:'build',unit:1,max:500},dt_medium:{k:'build',unit:1,max:600},dt_small:{k:'build',unit:1,max:800},
+  dt_large:{k:'build',unit:1,max:500},skyscraper:{k:'build',unit:1,max:400,win:['window']},cathedral:{k:'build',unit:1,max:80},dt_medium:{k:'build',unit:1,max:600},dt_small:{k:'build',unit:1,max:800},
   fut_base:{k:'build',unit:1,max:800},fut_tower:{k:'build',unit:1,max:800},fut_dome:{k:'build',unit:1,max:800},fut_cyl:{k:'build',unit:1,max:1200},fut_long:{k:'build',unit:1,max:800},fut_open:{k:'build',unit:1,max:1200},fut_house:{k:'build',unit:1,max:1500},
   ship_challenger:{k:'veh',len:.045,max:300},ship_dispatcher:{k:'veh',len:.04,max:300},ship_pancake:{k:'veh',len:.04,max:300},ship_zenith:{k:'veh',len:.045,max:300},
   /* Poly by Google (CC-BY 3.0): elephant, giraffe, lion */
@@ -221,7 +221,8 @@ function modelDwelling(n,x,y,z,rot,e,hk,k,core){if((typeof MCTX!=='undefined'&&M
   if(e===4){if(core>.3)return addB(pickH(['town3s','town2s','town3s'],r),x,yy,z,.11,.09,rot,tint);return village()}
   if(e===5){const L=core>.62?['town4','town3b','town2s','town4']:core>.25?['town2s','town3s','town3b']:['cottage1','town2s','town3s','cottage1'];return addB(pickH(L,r),x,yy,z,w,w*.85,rot,tint)}
   if(e===6){if(core<.42)return addB(pickH(['sub_house1','sub_house2','sub_house3','sub_house4','sub_house5'],r),x,yy,z,w*.95,w*.85,rot,tint);
-    if(core<.62&&r<.45)return addB(pickH(['flat1','flat2','shop','flat1'],r),x,yy,z,w*.85,w*.8,rot,tint);return false}
+    if(core<.62&&r<.45)return addB(pickH(['flat1','flat2','shop','flat1'],r),x,yy,z,w*.85,w*.8,rot,tint);
+    /* office towers in the heart of the city */if(core>.8&&r<.3)return addB('skyscraper',x,yy,z,w*.8,w*.8,rot,tint,1.4);return false}
   return false}
 /* the terraced rows of modern and future cities: blocks of flats and shops, and in the future long white halls, instead of plain boxes */
 {const _th=terraceHouse;terraceHouse=function(n,sl,y,e,hk){if(settings.models!==false&&!(MCTX&&MCTX.lagoon)&&e>=6){const r=hash(hk*19.7+3),yy=y-.012;
@@ -491,7 +492,7 @@ function modelEras(n){
   if(/^(rw_|cow|horse|sheep|pig|male_|female_|knight|tree_|bush_|rock_|zebra|llama|wolf|dolphin|shark|whale|manta|fish|deer|stag|fox|donkey)/.test(n))return [0,7];
   if(n==='viking_boat')return [0,3];if(n==='sail_ship'||n==='boatwsail')return [2,5];if(n==='cruiseship')return [6,7];if(n==='container_big')return [6,7];if(n==='titanic')return [5,5];if(n==='battleship')return [5,6];if(/plane/.test(n))return [5,7];if(/^tank/.test(n))return [5,6];
   if(/^(egypt|japan|maya|pantheon)/.test(n))return [1,3];if(n==='torii')return [1,4];if(/^c_/.test(n))return [3,4];if(n==='med_house')return [3,6];if(/^mv_/.test(n))return [3,4];if(/^rts_/.test(n))return [2,4];
-  if(/^town|^cottage/.test(n))return [4,5];if(/^farm_/.test(n))return [4,6];if(/^(sub_house|flat|shop|hospital|bank|dt_)/.test(n))return [6,6];
+  if(/^town|^cottage/.test(n))return [4,5];if(/^farm_/.test(n))return [4,6];if(/^(sub_house|flat|shop|hospital|bank|dt_|skyscraper)/.test(n))return [6,6];if(n==='cathedral')return [3,5];
   if(/^(car\d|suv|sports|taxi|cop|bus|schoolbus|loco|hs_|cargo)/.test(n))return [5,6];if(/^fut_|^ship_/.test(n))return [7,7];if(n==='liner')return [5,6];return [0,7]}
 function ensureModels(){if(!MDL_LOADER||settings.models===false||typeof nations==='undefined')return;const eras=new Set();for(const n of nations)if(n.alive)eras.add(n.era);if(!eras.size)return;
   for(const name of [...Object.keys(MODEL_DEFS),...Object.keys(SMODEL)]){if(MDL_REQ.has(name))continue;if(/^ru_/.test(name)&&!(typeof ruins!=='undefined'&&ruins.length))continue;const [a,b]=modelEras(name);let need=false;for(const e of eras)if(e>=a&&e<=b){need=true;break}

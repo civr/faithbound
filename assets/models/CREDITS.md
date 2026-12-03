@@ -49,3 +49,5 @@ Ships from Poly Pizza (flattened to one mesh with the material colours baked int
 - titanic.glb: "Titanic" by LEDEGENERE, CC-BY, https://poly.pizza/m/2vKA7JD0JU
 - battleship.glb: "low poly battleship" by angelo raffaele Catalano, CC-BY, https://poly.pizza/m/cqV6mUkn7Ow
 - container_big.glb: "Container Ship" by Alex Safayan, CC-BY, https://poly.pizza/m/3AmDGcCu6Ll
+- cathedral.glb: "Cathedral" by Bruno Oliveira, CC-BY, https://poly.pizza/m/fEJKTKNRAsN (simplified to half its triangles)
+- skyscraper.glb: "Skyscraper" by Kenney, public domain (CC0), https://poly.pizza/m/XST1j6kYsL

@@ -124,7 +124,10 @@ var SACRED_SCALE=1;
 function sacredStyled(f,n,x,y,z,e,rot,t){const cu=cultOf(n),st=SACRED_STYLE[cu];if(!st||e>=7)return false;const fc=parseInt(f.color.slice(1),16),b=sacredB(x,y,z,rot),k=(t===1?1.3:t===2?1.75:2)*SACRED_SCALE;/* the house of the gods towers over the houses of men */
   if(st==='church')sChurch(b,k,t,e,cu,fc);else if(st==='greek')sGreek(b,k,t,e,fc,t===3);else if(st==='mosque')sMosque(b,k,t,e,cu);else if(st==='hindu')sHindu(b,k,t,e);
   else if(st==='pagoda')sPagoda(b,k,t,e,cu);else if(st==='pyramid')sPyramid(b,k,t,e,cu,fc);else sMarae(b,k,t,e);return true}
-{const _ss=sacredSite;sacredSite=function(f,n,x,y,z,e,rot,cap){const t=sacredTier(n,e,cap);if(t>=1)try{if(sacredStyled(f,n,x,y,z,e,rot,t))return}catch(err){console.warn('sacred',err)}return _ss.apply(this,arguments)}}
+/* western towns from the Middle Ages to the age of steam get the real Gothic church once it has loaded: a parish church, a cathedral in a city of strong faith */
+{const _ss=sacredSite;sacredSite=function(f,n,x,y,z,e,rot,cap){const t=sacredTier(n,e,cap);
+  if(t>=1&&e>=3&&e<=5&&cultOf(n)==='west'&&settings.models!==false&&typeof addB==='function'){const w=(t===1?.2:t===2?.3:.36)*SACRED_SCALE;if(addB('cathedral',x,y-.02,z,w,w,rot))return}
+  if(t>=1)try{if(sacredStyled(f,n,x,y,z,e,rot,t))return}catch(err){console.warn('sacred',err)}return _ss.apply(this,arguments)}}
 
 /* ---------- world wonders ---------- */
 const WGROUP={west:'w',american:'am',arctic:'n',nordic:'n',slavic:'sl',med:'med',mideast:'me',steppe:'st',africa:'af',southasia:'sa',east:'ea',japan:'jp',meso:'ms',andean:'an',pacific:'pa'};
