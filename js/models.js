@@ -67,7 +67,7 @@ const MODEL_DEFS={
   female_casual:{none:1,h:.047,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},female_dress:{none:1,h:.047,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
   knightcharacter:{none:1,h:.052,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},
   dragon:{len:.5,axis:'z',vcol:1,anims:{walk:['Walk',10],idle:['Idle',8],attack:['Attack',8]}},
-  viking_boat:{len:.42,axis:'x'},liner:{len:.72,axis:'x'},sail_ship:{len:.52,axis:'x'},boatwsail:{len:.2,axis:'x'},cruiseship:{len:.85,axis:'x'},steamer_a:{len:.6,axis:'x',vcol:1},steamer_b:{len:.78,axis:'x',vcol:1},bulk_ship:{len:.68,axis:'x',vcol:1},container_ship:{len:.85,axis:'x',vcol:1},
+  viking_boat:{len:.42,axis:'x'},liner:{len:1.1,axis:'x'},sail_ship:{len:.52,axis:'x'},boatwsail:{len:.2,axis:'x'},cruiseship:{len:1.3,axis:'x'},steamer_a:{len:.95,axis:'x',vcol:1},steamer_b:{len:1.2,axis:'x',vcol:1},bulk_ship:{len:1.05,axis:'x',vcol:1},container_ship:{len:1.35,axis:'x',vcol:1},
   commercial_airplane:{len:.6,axis:'x'},military_airplane:{len:.3,axis:'x'},smallplane:{len:.22,axis:'x'},
   tank:{len:.17,axis:'x'},tank2:{len:.17,axis:'x'},tank3:{len:.17,axis:'x'},
   zebra:{len:.068,axis:'z',anims:{walk:['Walk',8],idle:['Idle',2]}},llama:{len:.06,axis:'z',anims:{idle:['Idle',4]}},wolf:{len:.056,axis:'z',anims:{walk:['Walking',8],idle:['Idle',2]}},
@@ -78,7 +78,7 @@ rw_bison:{len:.07,axis:'z',anims:{walk:['Walk',8],run:['Gallop',6],idle:['Idle',
   rw_ibex:{len:.04,axis:'z',anims:{walk:['Walk',8],run:['Gallop',6],idle:['Idle',3]}},rw_boar:{len:.044,axis:'z',anims:{idle:['Idle',4]}},
   fish1:{len:.022,axis:'z',anims:{swim:['Swim',4]}},fish2:{len:.02,axis:'z',anims:{swim:['Swim',4]}},fish3:{len:.02,axis:'z',anims:{swim:['Swim',4]}}};
 /* per-model corrections found by looking at them in the game */
-const MODEL_FIX={steamer_a:{flip:1},steamer_b:{flip:1},bulk_ship:{flip:1},container_ship:{flip:1},wolf:{flip:1},liner:{flip:1},male_casual:{yaw:-Math.PI/2},male_shirt:{yaw:-Math.PI/2},female_casual:{yaw:-Math.PI/2},female_dress:{yaw:-Math.PI/2},knightcharacter:{yaw:-Math.PI/2},tank:{flip:1},tank2:{flip:1},tank3:{flip:1},commercial_airplane:{yaw:Math.PI/2},military_airplane:{yaw:Math.PI/2},smallplane:{yaw:Math.PI/2}};
+const MODEL_FIX={wolf:{flip:1},liner:{flip:1},male_casual:{yaw:-Math.PI/2},male_shirt:{yaw:-Math.PI/2},female_casual:{yaw:-Math.PI/2},female_dress:{yaw:-Math.PI/2},knightcharacter:{yaw:-Math.PI/2},tank:{flip:1},tank2:{flip:1},tank3:{flip:1},commercial_airplane:{yaw:Math.PI/2},military_airplane:{yaw:Math.PI/2},smallplane:{yaw:Math.PI/2}};
 const MODEL_CAP={dragon:6,zebra:300,llama:200,wolf:200,dolphin:60,shark:30,whale:20,manta_ray:30,fish1:300,fish2:300,fish3:300,cow:500,horse:300,sheep:600,pig:300,male_casual:500,male_shirt:500,female_casual:500,female_dress:500,knightcharacter:700,tank:300,tank2:300,tank3:300};
 
 function findClip(anims,want){const w=want.toLowerCase();return anims.find(a=>{const n=a.name.toLowerCase().split('|').pop();return n===w||n.endsWith('_'+w)})||anims.find(a=>a.name.toLowerCase().includes(w))}
@@ -291,11 +291,13 @@ function shipModelFor(era,kind){if(kind==='viking')return 'viking_boat';if(era<=
   if(era===5)return any(['steamer_a','steamer_b','bulk_ship','steamer_a'])||'liner';
   if(era===6)return (Math.random()<.3&&modelOn('cruiseship')?'cruiseship':any(['container_ship','bulk_ship','container_ship']))||'liner';return null}
 /* how deep a model hull sits: down to the top of its red bottom paint where it has one (the paint marks the waterline), else about 4.5% of its length */
-function shipDraft(geo){if(geo.userData.draft!=null)return geo.userData.draft;geo.computeBoundingBox();const bb=geo.boundingBox,P=geo.attributes.position,C=geo.attributes.color,H=bb.max.y-bb.min.y;let top=-1,lo=1e9,k0=-1;
-  /* the paint at the keel (red antifouling, a dark band) marks the waterline where it stops low on the hull; a hull one colour up its side gets about 4.5% of its length */
+function shipDraft(geo){if(geo.userData.draft!=null)return geo.userData.draft;geo.computeBoundingBox();const bb=geo.boundingBox,P=geo.attributes.position,C=geo.attributes.color,H=bb.max.y-bb.min.y;let top=-1,lo=1e9,k0=-1,hi=0,hiK=0;
+  /* the paint at the keel (red antifouling, a dark or grey band) marks the waterline where it stops low on the hull; a hull one colour up its side
+     (most of the slice just above the bottom quarter still keel-coloured) gets about 4.5% of its length */
   if(C){for(let i=0;i<P.count;i++)if(P.getY(i)<lo){lo=P.getY(i);k0=i}
-    for(let i=0;i<P.count;i++){const y=(P.getY(i)-bb.min.y)/H;if(y>.35)continue;const r=C.getX(i),g=C.getY(i),b=C.getZ(i),keel=Math.abs(r-C.getX(k0))+Math.abs(g-C.getY(k0))+Math.abs(b-C.getZ(k0))<.06;if(keel&&y>.25)top=9;else if(y<=.25&&(keel||r>.25&&r>g*3&&r>b*3))top=Math.max(top,y)}}
-  return geo.userData.draft=top>.02&&top<=.25?top*H:(bb.max.x-bb.min.x)*.045}
+    for(let i=0;i<P.count;i++){const y=(P.getY(i)-bb.min.y)/H;if(y>.35)continue;const r=C.getX(i),g=C.getY(i),b=C.getZ(i),keel=Math.abs(r-C.getX(k0))+Math.abs(g-C.getY(k0))+Math.abs(b-C.getZ(k0))<.06;
+      if(y>.25){hi++;if(keel)hiK++}else if(keel||r>.25&&r>g*3&&r>b*3)top=Math.max(top,y)}}
+  return geo.userData.draft=top>.02&&hiK<=hi*.5?top*H:(bb.max.x-bb.min.x)*.045}
 /* a steam warship: the liner's hull and funnels in battleship grey, with gun turrets fore and aft */
 let WARSHIP_GEO=null;
 function warshipGeo(){if(WARSHIP_GEO)return WARSHIP_GEO;const g=MDL.geo.liner.clone(),C=g.attributes.color;
@@ -303,7 +305,12 @@ function warshipGeo(){if(WARSHIP_GEO)return WARSHIP_GEO;const g=MDL.geo.liner.cl
 function shipGeoVariant(name,sail){const key=name+'|'+sail;if(SHIP_GEO_CACHE[key])return SHIP_GEO_CACHE[key];const g=MDL.geo[name].clone(),C=g.attributes.color,T=g.attributes.aPart,c=new THREE.Color(sail).convertSRGBToLinear();
   if(sail!=null)for(let i=0;i<T.count;i++)if(T.getX(i)>4.5)C.setXYZ(i,c.r,c.g,c.b);C.needsUpdate=true;return SHIP_GEO_CACHE[key]=g}
 const SHIP_MODEL_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8});if(typeof shipFloatHook==='function')shipFloatHook(SHIP_MODEL_MAT);
+/* a ship model sails toward +x: turn it once so its bow (the narrower end of the hull at the waterline) points that way */
+function bowForward(geo){if(geo.userData.bow)return;geo.userData.bow=1;geo.computeBoundingBox();const bb=geo.boundingBox,P=geo.attributes.position,L=bb.max.x-bb.min.x,H=bb.max.y-bb.min.y;let f=0,b=0;
+  for(let i=0;i<P.count;i++){if(P.getY(i)>bb.min.y+H*.3)continue;const x=P.getX(i),z=Math.abs(P.getZ(i));if(x>bb.max.x-L*.08)f=Math.max(f,z);else if(x<bb.min.x+L*.08)b=Math.max(b,z)}
+  if(f>b*1.25){geo.rotateY(Math.PI);geo.computeBoundingBox();for(const k in SHIP_GEO_CACHE)if(k.startsWith(geo.userData.name+'|'))delete SHIP_GEO_CACHE[k];WARSHIP_GEO=geo===MDL.geo.liner?null:WARSHIP_GEO}}
 function modelShip(era,kind,color,nflag){let name=shipModelFor(era,kind);if(!name||(name!=='warship'&&!modelOn(name)))return null;const war=name==='warship';if(war)name='liner';
+  MDL.geo[name].userData.name=name;bowForward(MDL.geo[name]);
   const g=new THREE.Group(),mats=[];g.userData.mats=mats;const pir=kind==='pirate';
   const sail=pir?0x1a1a1a:kind==='viking'?0xa8322a:kind==='war'?(()=>{const a=new THREE.Color(0xf2ead8),b=new THREE.Color(color);return a.lerp(b,.3).getHex()})():null;
   const m=new THREE.Mesh(war?warshipGeo():shipGeoVariant(name,sail),SHIP_MODEL_MAT);m.castShadow=true;g.add(m);
@@ -316,8 +323,22 @@ function modelShip(era,kind,color,nflag){let name=shipModelFor(era,kind);if(!nam
     const px=bb.min.x+(bb.max.x-bb.min.x)*.06,ph=bb.max.y*.42,pole=new THREE.Mesh(SG.cyl,SM.wood);pole.scale.set(.0035,ph,.0035);pole.position.set(px,bb.max.y*.12+ph/2,0);g.add(pole);
     const f=new THREE.Mesh(SG.sail,fm);const w=.03;f.scale.set(w,w*.62,1);f.position.set(px-w*.55,bb.max.y*.12+ph-.004,0);f.userData.flag=true;g.add(f)}
   /* the models are cut with the keel at the surface: sink the hull to a waterline, about 4.5% of the ship's length */
-  {const geo=war?MDL.geo.liner:MDL.geo[name];for(const ch of g.children)ch.position.y-=shipDraft(geo)}
+  {const geo=war?MDL.geo.liner:MDL.geo[name];for(const ch of g.children)ch.position.y-=shipDraft(geo);shipFoam(g,geo)}
   return g}
+/* white water where the hull meets the sea: a collar round the waterline, and a bow wave with a V of wake and churned wash behind
+   (the wake only while under way); both ride the waves with the ship */
+let FOAM_MATS=null;
+function foamTex(draw){const cv=document.createElement('canvas');cv.width=256;cv.height=128;const x=cv.getContext('2d');draw(x);const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;return t}
+function shipFoam(g,geo){geo.computeBoundingBox();const bb=geo.boundingBox,L=bb.max.x-bb.min.x,B=bb.max.z-bb.min.z,cx=(bb.max.x+bb.min.x)/2;
+  if(!FOAM_MATS){const mk=tex=>{const m=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.5,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});if(typeof shipFloatHook==='function')shipFloatHook(m);return m};
+    FOAM_MATS={collar:mk(foamTex(x=>{x.filter='blur(6px)';x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=9;x.beginPath();x.ellipse(128,64,108,42,0,0,6.283);x.stroke();
+        x.filter='blur(3px)';x.fillStyle='rgba(255,255,255,.9)';x.beginPath();x.ellipse(236,64,16,30,0,0,6.283);x.fill()})),/* a bow wave at the stem */
+      wake:mk(foamTex(x=>{x.filter='blur(4px)';const gr=x.createLinearGradient(256,0,0,0);gr.addColorStop(0,'rgba(255,255,255,.7)');gr.addColorStop(.7,'rgba(255,255,255,0)');x.strokeStyle=gr;x.lineWidth=4;
+        x.beginPath();x.moveTo(250,64);x.lineTo(0,8);x.moveTo(250,64);x.lineTo(0,120);x.stroke();/* the V of the wake */
+        const w=x.createLinearGradient(150,0,0,0);w.addColorStop(0,'rgba(255,255,255,.6)');w.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=w;x.filter='blur(8px)';x.beginPath();x.ellipse(75,64,75,9,0,0,6.283);x.fill()}))}}/* churned wash astern */
+  const pg=FOAM_MATS.pg||(FOAM_MATS.pg=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2));
+  const c=new THREE.Mesh(pg,FOAM_MATS.collar);c.scale.set(L*1.12,1,B*1.7);c.position.set(cx,.004,0);c.renderOrder=3;g.add(c);
+  const w=new THREE.Mesh(pg,FOAM_MATS.wake);w.scale.set(L*2.2,1,L*.7);w.position.set(bb.max.x-L*1.1,.003,0);w.renderOrder=3;g.add(w);g.userData.wake=w;g.userData.len=L}
 {const _ms=makeShip;makeShip=function(era,kind,color,nflag){const g=modelShip(era,kind,color,nflag);if(g){scene.add(g);return g}/* a model ship goes on the sea like the drawn ones */return _ms.apply(this,arguments)}}
 
 /* ---------- planes ---------- */
