@@ -30,6 +30,7 @@ function loadTick(now){const t=now-LOADS.t0;
   if(t>LOAD_MAX)loadingHide()}
 /* a new world, a world begun, continued or loaded */
 {const _sp=startPlaying;startPlaying=function(fresh){const r=_sp.apply(this,arguments);loadingShow(fresh?'Your world begins':'Welcome back');return r}}
-{const _gw=genWorld;genWorld=function(){const r=_gw.apply(this,arguments);if(typeof frameBody==='function')loadingShow('Shaping a new world');return r}}
+/* not while the world is being set up: the map behind the panel just changes, and Begin shows the loading screen */
+{const _gw=genWorld;genWorld=function(){const r=_gw.apply(this,arguments);const su=document.getElementById('setup');if(typeof frameBody==='function'&&!(su&&!su.hidden))loadingShow('Shaping a new world');return r}}
 /* the first visit: the screen is already up from the page itself */
 LOADS.on=!!loadEl();LOADS.t0=performance.now();

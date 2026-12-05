@@ -635,8 +635,9 @@ function renderWorldSliders(){$('#worldSliders').innerHTML=`<div class="seg" id=
   return `<label class="sl"><span>${l}</span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${v}" data-wo="${k}"><b id="wov_${k}">${f(v)}</b><span class="ends"><span>${a}</span><span>${b}</span></span></label>`}).join('')}
 let woTimer=0;
 $('#worldSliders').addEventListener('click',e=>{const dc=e.target.closest('[data-disc]');if(dc){worldOpts.discover=dc.dataset.disc==='1';if(typeof discReset==='function'){discReset(worldOpts.discover,null);if(DISC.on)discoverTick()}renderWorldSliders();return}const b=e.target.closest('[data-round]');if(!b)return;worldOpts.round=b.dataset.round==='1';const t=climate.temp;genWorld(worldSeed);climate.temp=t;terrainDirty=true;updateHUD();renderWorldSliders()});
-$('#worldSliders').addEventListener('input',e=>{const k=e.target.dataset.wo;if(!k)return;const v=+e.target.value;worldOpts[k]=v;const d=WSL.find(s=>s[0]===k);$('#wov_'+k).textContent=d[7](v);
-  clearTimeout(woTimer);woTimer=setTimeout(()=>{const t=climate.temp;genWorld(worldSeed);climate.temp=t;terrainDirty=true;updateHUD()},220)});
+$('#worldSliders').addEventListener('input',e=>{const k=e.target.dataset.wo;if(!k)return;const v=+e.target.value;worldOpts[k]=v;const d=WSL.find(s=>s[0]===k);$('#wov_'+k).textContent=d[7](v)});
+/* the map is reshaped once the slider is let go, not on every step of the drag */
+$('#worldSliders').addEventListener('change',e=>{if(!e.target.dataset.wo)return;clearTimeout(woTimer);woTimer=setTimeout(()=>{const t=climate.temp;genWorld(worldSeed);climate.temp=t;terrainDirty=true;updateHUD()},50)});
 function openSetup(){renderWorldSliders();$('#titleMain').hidden=true;$('#setup').hidden=false;if(!$('#worldName').value)$('#worldName').value=genName(2,3)+(rng()<.5?' Reach':' Realm');
   renderPaceBox('#paceBox');
   $('#maxEra').innerHTML=ERAS.map((e,i)=>`<option value="${i}" ${i===worldOpts.maxEra?'selected':''}>${e.name}${i===7?' (no limit)':''}</option>`).join('');
@@ -650,7 +651,8 @@ function renderCustomSize(){const box=$('#customSize'),note=$('#sizeNote');if(!b
   if(sizeKey!=='custom')return;const C=SIZES.custom;
   box.innerHTML=[['cw','Width',48,512,8,C.W,'Narrow','Wide'],['ch','Height',36,384,4,C.H,'Short','Tall']].map(([k,l,mn,mx,st,v,a,b])=>`<label class="sl"><span>${l}</span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${v}" data-cs="${k}"><b id="csv_${k}">${v}</b><span class="ends"><span>${a}</span><span>${b}</span></span></label>`).join('')}
 let csTimer=0;
-if($('#customSize'))$('#customSize').addEventListener('input',e=>{const k=e.target.dataset.cs;if(!k)return;const v=+e.target.value;worldOpts[k]=v;$('#csv_'+k).textContent=v;
+if($('#customSize'))$('#customSize').addEventListener('input',e=>{const k=e.target.dataset.cs;if(!k)return;const v=+e.target.value;worldOpts[k]=v;$('#csv_'+k).textContent=v});
+if($('#customSize'))$('#customSize').addEventListener('change',e=>{if(!e.target.dataset.cs)return;
   clearTimeout(csTimer);csTimer=setTimeout(()=>{setCustomSize(worldOpts.cw||SIZES.custom.W,worldOpts.ch||SIZES.custom.H);const t=climate.temp;genWorld();climate.temp=t;terrainDirty=true;updateHUD();const n=$('#sizeNote'),S=SIZES.custom;if(n)n.textContent=`${S.W} by ${S.H} tiles, about ${S.tribes} peoples at the start.${S.W*S.H>40000?' Very large worlds can be slow on phones and older computers.':''}`},350)});
 if($('#looks'))$('#looks').onclick=e=>{const b=e.target.closest('[data-look]');if(b){applyLook(b.dataset.look);renderLooks('#looks')}};
 $('#climSeg').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;climate.temp=+b.dataset.c;terrainDirty=true;openSetup()};
